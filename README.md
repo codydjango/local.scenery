@@ -23,11 +23,21 @@ npm start       # then open http://localhost:8000
 
 Opened this way, you can try everything, but what you add stays in your own browser. Nobody else sees it.
 
+To try it with the shared server, also run `npm run server`, then open http://localhost:8000/?server=8787. What you add then stays on your computer, in `server/.wrangler`.
+
 ## Staging
 
-Every push to `main` runs the tests, then updates https://codydjango.github.io/local.scenery/. It works the same way: what you add there stays in your browser.
+Every push to `main` runs the tests, then updates https://codydjango.github.io/local.scenery/. What people add there is kept on a shared server, so everyone sees it.
 
-**The trust rules are not secure yet.** They run in the browser, so they only show how it should feel. A real site has to check every rule on a server.
+## The server
+
+A small Cloudflare Worker in `server/`, with one database that holds everything people add, pictures included. To put a new version up, run `npx wrangler deploy -c server/wrangler.jsonc`. Merging does not do that, so put the server up first when a change needs both.
+
+- **The trust rules are checked there**, whatever a browser claims. `server/rules.js` has them all. If you change a rule in the site, change it there too.
+- **An account is a secret key kept in one browser.** The server only stores a hash of it. Clear the browser's storage and the account is gone, because there are no passkeys yet.
+- **The first account becomes the curator.**
+- **What is covered or taken down** is only sent to its author and to curators.
+- **Everything else is public**, as JSON, at `/data`.
 
 ## What is where
 
@@ -35,10 +45,13 @@ Every push to `main` runs the tests, then updates https://codydjango.github.io/l
 |---|---|
 | `site/index.html` | The whole site: page, styles and code |
 | `site/local.js` | Keeps things in the browser when there is no server |
+| `site/server.js` | Talks to the shared server |
+| `server/` | The shared server and its rules |
 | `site/scene.json` | The Vancouver scene, made by the build script |
 | `scripts/build-vancouver.mjs` | Bands, links, rooms and their sources. Edit this, then run the build |
 | `.github/workflows/staging.yml` | Tests, then updates the staging site |
 | `tests/flow.py` | Goes through the site as several people. Needs Python, Playwright and Chrome |
+| `tests/shared.py` | Starts the server and checks the rules, and two people in two browsers. Needs the same |
 
 Please don't add the names of band members to the data, tests or issues.
 

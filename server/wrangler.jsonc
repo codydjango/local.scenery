@@ -1,0 +1,13 @@
+{
+  "name": "local-scenery",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "SCENE", "class_name": "Scene" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Scene"] }],
+  // Per visitor and minute. Cloudflare keeps these counts briefly; the site never stores an address
+  "ratelimits": [
+    { "name": "WRITES", "namespace_id": "7301", "simple": { "limit": 90, "period": 60 } },
+    { "name": "JOINS", "namespace_id": "7302", "simple": { "limit": 10, "period": 60 } }
+  ]
+}
