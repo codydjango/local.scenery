@@ -20,7 +20,11 @@ npm run build   # works out where the bands sit and writes site/scene.json
 npm start       # then open http://localhost:8000
 ```
 
-Opened this way, the site is read-only. Adding things currently needs the storage that comes with a Claude artifact, where the prototype is hosted.
+Opened this way, you can try everything, but what you add stays in your own browser. Nobody else sees it.
+
+## Staging
+
+Every push to `main` runs the tests, then updates https://codydjango.github.io/local.scenery/. It works the same way: what you add there stays in your browser.
 
 **The trust rules are not secure yet.** They run in the browser, so they only show how it should feel. A real site has to check every rule on a server.
 
@@ -29,8 +33,10 @@ Opened this way, the site is read-only. Adding things currently needs the storag
 | Path | What it is |
 |---|---|
 | `site/index.html` | The whole site: page, styles and code |
+| `site/local.js` | Keeps things in the browser when there is no server |
 | `site/scene.json` | The Vancouver scene, made by the build script |
 | `scripts/build-vancouver.mjs` | Bands, links, rooms and their sources. Edit this, then run the build |
+| `.github/workflows/staging.yml` | Tests, then updates the staging site |
 | `tests/flow.py` | Goes through the site as several people. Needs Python, Playwright and Chrome |
 
 Please don't add the names of band members to the data, tests or issues.

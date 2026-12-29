@@ -84,5 +84,23 @@ with sync_playwright() as p:
     check(not escaped and not [u for u in asked[n:] if "evil" in u], "profile CSS stays in its box and loads nothing")
 
     g.reload(); w(2500); check(find("raccoons") and g.evaluate("document.documentElement.scrollWidth") == 390, "everything is there after a reload, with no sideways scroll")
+    # A copy with no server, such as the staging site: things are kept in the browser
+    c2 = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True)
+    c2.route("**/npm/graphology*/**", lambda r: r.fulfill(path=lib / "graphology/dist/graphology.umd.min.js"))
+    c2.route("**/npm/sigma*/**", lambda r: r.fulfill(path=lib / "sigma/dist/sigma.min.js"))
+    g = c2.new_page(); g.on("pageerror", lambda e: errors.append(str(e)))
+    g.goto(f"http://127.0.0.1:{server.server_port}/"); g.wait_for_timeout(2500)
+    check("stays in this browser" in g.inner_text("#where"), "a copy with no server says things stay in the browser")
+    addband("Test Raccoons")
+    close(); g.click("#wall"); w(); g.click("[data-act=add]"); w()
+    pic = g.screenshot(); g.set_input_files("#f-img", {"name": "poster.png", "mimeType": "image/png", "buffer": pic})
+    g.type("#q-bands", "doers"); g.keyboard.press("Enter"); g.click("[data-act=save]"); w(1200)
+    g.reload(); g.wait_for_timeout(2500)
+    check(find("raccoons"), "and keeps a band after a reload")
+    close(); g.click("#wall"); w(800)
+    check(g.evaluate("[...document.querySelectorAll('#sheet img')].some(i=>i.naturalWidth>0)"), "and a poster picture")
+    if os.environ.get("SHOT"): close(); g.screenshot(path=os.environ["SHOT"])
+    check(g.evaluate("document.documentElement.scrollWidth") == 390, "with no sideways scroll")
+
     check(not errors, "no script errors " + " ".join(errors[:2]))
     b.close()

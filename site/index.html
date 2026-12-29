@@ -63,11 +63,11 @@ footer{border-top:1px solid #999;background:var(--soft);display:grid;grid-templa
 .v b.on{background:#036;color:var(--bg)}.v b.sel{background:var(--red);color:var(--bg)}
 #axis{position:relative;height:20px;font-size:12px;color:var(--dim);border-top:1px solid #777}#axis u{position:absolute;top:-4px;width:7px;height:7px;margin-left:-3px;background:#f60;pointer-events:none}#axis span{position:absolute;transform:translateX(-50%)}
 #now{position:absolute;top:0;bottom:20px;width:3px;margin-left:-1.5px;background:var(--red);pointer-events:none}#now::after{content:"";position:absolute;bottom:-9px;left:-9px;width:21px;height:21px;border-radius:50%;background:var(--red)}
-#foot{grid-column:1/-1;padding-left:12px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:8px}#foot button{font-size:12px;color:var(--link);text-decoration:underline;min-height:36px;white-space:nowrap}
+#foot{grid-column:1/-1;padding-left:12px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:8px}#foot>span{min-width:0;flex:1;white-space:normal}#foot #big{flex:none}#where{margin-left:6px}#foot button{font-size:12px;color:var(--link);text-decoration:underline;min-height:36px;white-space:nowrap}
 </style>
 <footer><button id="play" aria-label="Play through the years"></button>
 <div id="strip" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1992" aria-valuemax="2014"></div>
-<div id="foot"><span><button id="abt">About</button></span><button id="big">Test with 5,000 bands</button></div></footer>
+<div id="foot"><span><button id="abt">About</button> <small id="where"></small></span><button id="big">Test with 5,000 bands</button></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/graphology@0.26.0/dist/graphology.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sigma@3.0.2/dist/sigma.min.js"></script>
 <script>
@@ -187,7 +187,7 @@ function frame(){if(!near||!near.size)return;let a=[9,9],b=[-9,-9],n=0;near.forE
   S.getCamera().animate({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,ratio:Math.max(.45,Math.min(1.1,Math.max(b[0]-a[0],b[1]-a[1])*1.5))},{duration:250})}
 // Posters: wall, one poster, artist page and the form
 const bn=p=>p.ids.map(i=>D.bands[i].n);
-const src=p=>/^[\w-]+$/.test(p.img||'')?'/_blob/'+p.img:'';
+const src=p=>!/^[\w-]+$/.test(p.img||'')?'':files&&files.url?files.url(p.img):'/_blob/'+p.img;
 const alt=p=>'Show poster: '+bn(p).join(', ')+(p.room?' at '+p.room:'')+', '+p.year;
 const thumbs=l=>'<div id="grid">'+l.map(p=>`<button data-p="${esc(p.id)}"><img src="${src(p)}" alt="${esc(alt(p))}" loading="lazy">${esc(bn(p).slice(0,2).join(', '))}${p.ids.length>2?' and more':''}, ${p.year}</button>`).join('')+'</div>';
 const gridFor=(h,l)=>l.length?`<h3>${h}</h3>`+thumbs(l):'';
@@ -224,7 +224,9 @@ async function save(btn){try{unsure()}catch(e){$('err').textContent=e.message;re
   }catch(e){console.warn(e);if($('err'))err(e.message||'It did not save. Try again.');btn.disabled=false;btn.textContent='Save poster'}}
 async function remove(id){const p=posters.find(p=>p.id===id);try{await store.doc('posters/'+id).delete();rawPosters=rawPosters.filter(x=>x.id!==id);sel=null;remerge();pick({wall:1});if(p&&files)files.delete(p.img).catch(()=>{})}catch(e){console.warn(e);$('msg').textContent='It could not be removed. Try again.'}}
 function remerge(){if(big)return;posters=rawPosters.filter(p=>state('poster-'+p.id)==='ok');const was=sel&&sel.b!=null?D.bands[sel.b].n:null,wt=sel&&sel.tip;near=null;merge();strip();build();S.setGraph(G);if(was){const i=D.bands.findIndex(b=>b.n===was);sel=i<0?null:{b:i,...(wt?{tip:1}:{})}}paint()}
-async function connect(){const c=window.claude;if(!c||!c.use){store=false;return}
+async function connect(){let c=window.claude;
+  // No server behind this copy: keep what people add in their own browser, and say so
+  if(!c||!c.use){try{c=(await import('./local.js')).default;$('where').textContent='Test copy. What you add stays in this browser.'}catch(e){console.warn(e);store=false;return}}
   const [d,a]=await Promise.all([c.use('db').catch(()=>null),c.use('assets').catch(()=>null)]);store=d||false;files=a;
   if(sel&&(sel.wall||sel.k))pick(sel);if(!d)return;listen(d);
   d.collection('posters').onSnapshot(s=>{const n=s.docs.map(x=>{const v=x.data();return{id:x.id,by:String(v.by||''),bands:(Array.isArray(v.bands)?v.bands:[]).map(String),year:+v.year||2004,when:String(v.when||''),room:String(v.room||''),artist:String(v.artist||''),story:String(v.story||''),img:String(v.img||''),human:v.human===true,at:+v.savedAt||0}}).filter(p=>p.bands.length);
