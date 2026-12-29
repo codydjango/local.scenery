@@ -33,7 +33,7 @@ def call(method, path, body=None, who=None, raw=False):
 
 def serve():
     log = open(os.path.join(keep, "log"), "a")
-    p = subprocess.Popen(["npx", "wrangler", "dev", "-c", str(ROOT / "server/wrangler.jsonc"), "--port", str(port), "--ip", "127.0.0.1", "--persist-to", keep], cwd=ROOT, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "WRANGLER_SEND_METRICS": "false", "CI": "1"})
+    p = subprocess.Popen(["npx", "wrangler", "dev", "-c", str(ROOT / "server/wrangler.jsonc"), "--port", str(port), "--ip", "127.0.0.1", "--inspector-port", str(free()), "--persist-to", keep], cwd=ROOT, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "WRANGLER_SEND_METRICS": "false", "CI": "1"})
     for _ in range(120):
         try: call("GET", "/data"); return p
         except OSError: time.sleep(.5)
@@ -43,6 +43,13 @@ def serve():
 def stop(p):
     try: os.killpg(p.pid, signal.SIGTERM); p.wait(10)
     except (ProcessLookupError, subprocess.TimeoutExpired): pass
+    # The server itself can outlive the command that started it by a moment, and the next one needs its port
+    for _ in range(50):
+        with socket.socket() as k:
+            if k.connect_ex(("127.0.0.1", port)): return
+        time.sleep(.2)
+    try: os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError: pass
 
 
 def rules():
