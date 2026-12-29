@@ -1,6 +1,6 @@
 # scenery.local
 
-A map of local music scenes that you scrub through time. Bands appear, share members and bills, and split up. The first town is Vancouver.
+A map of local music scenes that you scrub through time. Bands appear, share members and bills, and split up. The first city is Vancouver, and people can add others.
 
 This is an early prototype. It is inspired by Wikimedia, though the two are not connected, and is working towards being a nonprofit.
 
@@ -9,6 +9,7 @@ This is an early prototype. It is inspired by Wikimedia, though the two are not 
 - **Bands, not people.** The map names bands and never who was in them, unless a band is named after somebody.
 - **Two kinds of link.** Two bands are linked if they shared members, or if they shared a bill or a record.
 - **Anyone can add things.** There is no sign-up and no email. People vouch for what others add, can say they remember it differently, and can read the history of every page.
+- **Cities start with one band.** Any account that has signed the community code can add a city. It joins the list under the title once a band has been active there. A band can be in more than one city, and the years may overlap.
 - **Size is not a secret.** Bands with more links, and more people who remember them, are drawn bigger. That is the whole formula.
 - **Punk rules.** Harassment, threats or hate means you are out. The full community code is in the site.
 
