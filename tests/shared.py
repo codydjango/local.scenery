@@ -118,12 +118,12 @@ def people():
     errors = []
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
-        def browser():
+        def browser(to=None):
             c = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True); lib = ROOT / "node_modules"
             c.route("**/npm/graphology*/**", lambda r: r.fulfill(path=lib / "graphology/dist/graphology.umd.min.js"))
             c.route("**/npm/sigma*/**", lambda r: r.fulfill(path=lib / "sigma/dist/sigma.min.js"))
             g = c.new_page(); g.on("pageerror", lambda e: errors.append(str(e)))
-            g.goto(f"http://127.0.0.1:{site.server_port}/?server={port}"); g.wait_for_timeout(2500); return g
+            g.goto(to or f"http://127.0.0.1:{site.server_port}/?server={port}"); g.wait_for_timeout(2500); return g
         def close(g):
             if g.locator("#x").is_visible(): g.click("#x")
         def click(g, q): g.locator(q).first.click(); g.wait_for_timeout(500)
@@ -151,7 +151,23 @@ def people():
         bob.type("#q-bands", "test raccoons"); bob.keyboard.press("Enter"); click(bob, "[data-act=save]"); bob.wait_for_timeout(1000)
         look(ann); close(ann); click(ann, "#wall"); ann.wait_for_timeout(800)
         check(ann.evaluate("[...document.querySelectorAll('#sheet img')].some(i=>i.naturalWidth>0)"), "a poster is there for everyone")
-        if os.environ.get("SHOT"): ann.screenshot(path=os.environ["SHOT"])
+        if os.environ.get("SHOT"): ann.screenshot(path=os.environ["SHOT"] + ".png")
+        close(bob); click(bob, "#mine"); name = bob.inner_text("#mine"); click(bob, "[data-act=backup]"); link, code = bob.eval_on_selector_all("[data-copy]", "l => l.map(e => e.dataset.copy)")
+        check(bob.locator("#qr path").count() == 2 and "Nasty" not in link and len(code) == 84, "an account can be shown as a picture, a link and a code")
+        if os.environ.get("SHOT"): bob.locator("#sheet").evaluate("e => e.style.height = '100%'"); bob.screenshot(path=os.environ["SHOT"] + "-backup.png")
+        tab = browser(link); check("key=" not in tab.url and tab.inner_text("#mine") == "You" and name in tab.inner_text("#sheet"), "opening the link asks first, and takes the key out of the address")
+        if os.environ.get("SHOT"): tab.screenshot(path=os.environ["SHOT"] + "-arrive.png")
+        click(tab, "[data-act=adopt]"); tab.wait_for_timeout(700); check(tab.inner_text("#mine") == name, "yes makes it the same account on both")
+        addband(tab, "Second Screen"); look(bob); bob.locator("#cities a", has_text="Vancouver").click(); bob.wait_for_timeout(500); check(finds(bob, "second screen"), "and it can add things from there")
+        tab.reload(); tab.wait_for_timeout(2500); check(tab.inner_text("#mine") == name, "it is still there after a reload")
+        new = browser(); click(new, "#mine"); guest = new.inner_text("#mine"); click(new, "[data-k=have]")
+        swap = code[:-1] + ("0" if code[-1] != "0" else "1")
+        new.fill("#f-key", swap); click(new, "[data-act=useit]"); check("mistyped" in new.inner_text("#err"), "a mistyped code is caught")
+        other = new.evaluate("import('./keys.js').then(k => k.unpack(%s)).then(async x => (await import('./keys.js')).pack(x.id, 'ab'.repeat(32)))" % json.dumps(code))
+        new.fill("#f-key", other); click(new, "[data-act=useit]"); new.wait_for_timeout(400); check("No account here matches" in new.inner_text("#err") and new.inner_text("#mine") == guest, "a wrong key gets nobody in")
+        new.fill("#f-key", code.lower()); click(new, "[data-act=useit]"); new.wait_for_timeout(700)
+        check(new.inner_text("#mine") == name and new.locator("[data-be]", has_text=guest).count() == 1, "a typed code works, and the account that was there is kept")
+        for x in (tab, new): x.context.close()
         global server
         stop(server); look(ann); check("cannot be reached" in ann.inner_text("#where"), "the page says when the server is away")
         addband(ann, "Lost Band"); check("could not be reached" in ann.inner_text("#err"), "and does not pretend to save")

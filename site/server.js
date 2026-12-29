@@ -1,20 +1,20 @@
 // Shared storage: what people add goes to the server in server/ and everyone sees it.
-// It has the same shape as local.js, plus the key that proves an account belongs to this browser.
+// It has the same shape as local.js, plus the key that proves an account belongs to the person using this browser.
 const EVERY = 20000, KEYS = 'scenery-keys', COLS = ['cities', 'accounts', 'posts', 'posters', 'vouches', 'reviews', 'flags', 'tags', 'tagged', 'disputes', 'follows', 'rulings', 'merges'];
 
 export default (base, { me, status }) => {
   let rev = 0, least = 0, asked = null, docs = null, keys = {};
   const listeners = {}, fired = {};
-  try { keys = JSON.parse(localStorage.getItem(KEYS) || '{}') } catch {}
-  const newKey = id => {
-    keys[id] = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
-    try { localStorage.setItem(KEYS, JSON.stringify(keys)) } catch {}
-  };
-  const auth = () => keys[me()] ? { authorization: `Bearer ${me()}.${keys[me()]}` } : {};
+  // Another tab may have added a key since this one looked, and losing one loses an account
+  const stored = () => { try { keys = { ...keys, ...JSON.parse(localStorage.getItem(KEYS) || '{}') } } catch {} };
+  const keepKey = (id, secret) => { stored(); keys[id] = secret; localStorage.setItem(KEYS, JSON.stringify(keys)) };
+  const newKey = id => { try { keepKey(id, [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('')) } catch {} };
+  stored();
+  const auth = (id = me(), secret = keys[id]) => secret ? { authorization: `Bearer ${id}.${secret}` } : {};
 
-  async function call(method, path, body, type) {
+  async function call(method, path, body, type, as = auth()) {
     let r, x;
-    try { r = await fetch(base + path, { method, body, headers: { ...auth(), ...(type ? { 'content-type': type } : {}) } }); x = await r.json() }
+    try { r = await fetch(base + path, { method, body, headers: { ...as, ...(type ? { 'content-type': type } : {}) } }); x = await r.json() }
     catch { throw new Error('The server could not be reached. Check your connection and try again.') }
     if (!r.ok) throw new Error(x.error || 'It did not save. Try again.');
     return x;
@@ -48,8 +48,14 @@ export default (base, { me, status }) => {
     async delete() {}, // the server clears a picture away with its poster
     url: id => base + '/pictures/' + id,
   };
+  // Bring in an account from another device. Removing something that was never there changes nothing,
+  // but the server only agrees to it if the key is right
+  async function claim(id, secret) {
+    await call('DELETE', '/docs/follows/none', undefined, undefined, auth(id, secret)).catch(e => { throw /hold the key/.test(e.message) ? new Error('No account here matches that code.') : e });
+    try { keepKey(id, secret) } catch { throw new Error('This browser is not letting the site keep anything. If this is a private window, try a normal one.') }
+  }
   setTimeout(refresh);
   setInterval(() => { if (!document.hidden) refresh() }, EVERY);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
-  return { use: async what => what === 'db' ? db : files, holds: id => !!keys[id] };
+  return { use: async what => what === 'db' ? db : files, holds: id => !!keys[id], keyOf: id => keys[id], claim };
 };
