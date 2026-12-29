@@ -40,6 +40,16 @@ A small Cloudflare Worker in `server/`, with one database that holds everything 
 - **What is covered or taken down** is only sent to its author and to curators.
 - **Everything else is public**, as JSON, at `/data`.
 
+### Safety copy
+
+Once a day, `.github/workflows/copy.yml` saves what people added, pictures included, to the [safety-copy release](https://github.com/codydjango/local.scenery/releases/tag/safety-copy). It skips days when nothing changed. The site never reads it.
+
+- **It has what any visitor can see.** No account keys, and nothing covered or taken down. So it can bring back bands, rooms and posters, but not anyone's sign-in.
+- **Only the newest copy is kept**, and not in git, so what is removed from the site is gone from the copy within a day.
+- **It will not replace a good copy with a much smaller one.** The run fails instead. If the drop is real, run the workflow by hand and tick the box.
+- **New kinds of data are left out** until they are added to `scripts/save-copy.mjs`.
+- GitHub pauses daily runs in a public repository after 60 days without activity. Turn it back on under Actions.
+
 ## What is where
 
 | Path | What it is |
@@ -52,6 +62,7 @@ A small Cloudflare Worker in `server/`, with one database that holds everything 
 | `scripts/build-vancouver.mjs`, `scripts/build-montreal.mjs` | Bands, links, rooms and their sources. Edit these, then run the build |
 | `scripts/scene.mjs` | Works out where the bands sit. Shared by every city |
 | `.github/workflows/staging.yml` | Tests, then updates the staging site |
+| `scripts/save-copy.mjs`, `.github/workflows/copy.yml` | The daily safety copy of what people added |
 | `tests/flow.py` | Goes through the site as several people. Needs Python, Playwright and Chrome |
 | `tests/shared.py` | Starts the server and checks the rules, and two people in two browsers. Needs the same |
 

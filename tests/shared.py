@@ -52,6 +52,22 @@ def stop(p):
     except ProcessLookupError: pass
 
 
+def copy():
+    """The daily safety copy, made while one band is taken down, another is covered and there is one poster"""
+    def run(name, last="", *more):
+        r = subprocess.run(["node", str(ROOT / "scripts/save-copy.mjs"), API, os.path.join(keep, name), os.path.join(keep, last or "none"), *more], capture_output=True, text=True)
+        return r.returncode, (r.stdout.split() or [""])[-1]
+    check(run("copy1") == (0, "new"), "copy: it can be made")
+    c = pathlib.Path(keep, "copy1"); words = "".join(f.read_text() for f in c.glob("*.json"))
+    check("Test Loft" in words and "Test Boss" in words and len(list(c.glob("pictures/*.jpg"))) == 1, "copy: it has what people added, with pictures")
+    check(not any(x in words for x in ("Server Band", "Hidden Band", "my real name", '"seen"')), "copy: nothing covered, taken down or private is in it")
+    check(run("copy2", "copy1") == (0, "same"), "copy: nothing new, nothing saved")
+    a = json.loads((c / "about.json").read_text()); (c / "about.json").write_text(json.dumps({**a, "rev": a["rev"] + 1}))
+    check(run("copy3", "copy1")[0] == 1 and not pathlib.Path(keep, "copy3").exists(), "copy: a server that lost data does not replace a good copy")
+    (c / "about.json").write_text(json.dumps({**a, "rev": a["rev"] - 1, "things": a["things"] * 3}))
+    check(run("copy4", "copy1")[0] == 1 and run("copy5", "copy1", "--anyway") == (0, "new"), "copy: much less than before needs a person to say so")
+
+
 def rules():
     """What a browser that ignores the page's own checks can and cannot do"""
     def person(name, **more):
@@ -83,6 +99,7 @@ def rules():
     check(band("Back Again", guest)[1] == 403, "server: an account that is out stays out")
     ids = [band(f"Band {k}", other)[1] for k in range(21)]
     check(ids[:20] == [200] * 20 and ids[20] == 403, "server: twenty things can wait for a vouch, not more")
+    h = band("Hidden Band", boss)[0]; call("PUT", f"/docs/flags/post-{h}__{other[0]}", {"target": "post-" + h, "reason": "cruel", "note": ""}, other)
     r = {"type": "room", "about": "room", "city": "vancouver", "name": "Test Loft", "kind": "Loft", "hood": "", "from": 2001, "to": 2004, "open": True, "bands": ["Test Band"], "note": ""}
     j = "c" + secrets.token_hex(8); s, e = call("PUT", "/docs/posts/" + j, r, boss); d = docs()["posts"].get(j, {})
     check(s == 200 and d["to"] is None and d["name"] == "Test Loft", "server: a room can be added")
@@ -90,6 +107,7 @@ def rules():
     s, r = call("POST", "/pictures", b"\xff\xd8\xff" + b"0" * 99, boss, raw=True); pic = r["id"]
     poster = {"city": "vancouver", "bands": ["Test Band"], "year": 2001, "img": pic}
     check(call("PUT", "/docs/posters/ptest001", poster, boss)[0] == 200 and call("GET", "/pictures/" + pic, raw=None)[0] == 200, "server: a poster and its picture are kept")
+    copy()
     call("DELETE", "/docs/posters/ptest001", who=boss)
     check(call("GET", "/pictures/" + pic)[0] == 404, "server: removing a poster removes the picture")
 
