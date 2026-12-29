@@ -12,10 +12,13 @@ tun:['Tune-Yards',2006,2009,1,W+'Tune-Yards',1],
 tal:['Think About Life',2005,2012,2,W+'Think_About_Life'],
 pla:['Plants and Animals',2003,NOW,1,W+'Plants_and_Animals'],
 tel:['Telefauna',2004,2008,1,W+'Adam_and_the_Amethysts',1],
-duk:['Dukes of the Archipelago',2005,2008,null,'',1], // no published source found. The years only place it on the timeline
+duk:['Dukes of the Archipelago',2007,2008.95,1,'https://nowtoronto.com/music/murder-ford-monument/',1],
 // Fanning out
 clu:['Clues',2007,2011,1,W+'Clues_(band)'],
 hid:['The Hidden Words',2011,2013,null,W+'Clues_(band)',1],
+mfm:['Murder Ford Monument',2009,2010.95,1,'https://www.sonicbids.com/band/murderfordmonument/',1], // the Dukes under a new name
+ctz:['CTZNSHP',2011,2016,1,'http://www.midnightpoutine.ca/music/2011/12/11_up-and-coming_montreal_bands_of_2011/',1],
+val:['Valleys',2005,2013.95,3,'https://sonicbids.com/band/valleys',1],
 cor:["Th' Corn Gangg",2005,2006,null,W+'Islands_(band)',1],
 mir:['Miracle Fortress',2005,NOW,1,W+'Miracle_Fortress'],
 ada:['Adam and the Amethysts',2004,2012,3,W+'Adam_and_the_Amethysts'],
@@ -60,6 +63,7 @@ const id=Object.fromEntries(Object.keys(B).map((k,i)=>[k,i]));
 // Bands that shared members: band, band, how many people, the year the link starts (when the later band began, if left out),
 // and 2 if it is only the same name in two sources, not confirmed. No people are named here, on purpose.
 const shared=[
+['duk','mfm',3],['mfm','ctz',2],['duk','ctz',2],
 ['uni','isl',2],['uni','cor',2],['uni','clu',1],['uni','hid',2],['isl','cor',2],['isl','hid',1],['cor','hid',1],['clu','hid',1],
 ['isl','sis',1],['isl','pat',1],['sis','pat',1],['sis','tun',1],
 ['arc','bel',3],['arc','luy',2],['bel','luy',3],['arc','tor',1],['bel','tor',1],['luy','tor',1],['bel','lit',1],
@@ -74,6 +78,8 @@ const shared=[
 ['god','smz',3],['god','fly',1,1998],['god','hrs',2],['god','esm',1],['god','set',7],['god','pas',1],['fly','pas',2],['fly','set',2],['pas','set',1],
 ['smz','esm',1],['smz','hng',1],['smz','hrs',2],['smz','set',2],['smz','sac',2],['hng','sac',2],['hng','hrs',2],['hng','set',1],['hrs','sac',3],['hrs','set',3],['sac','set',1],['esm','set',2]];
 const bills=[
+['duk','val',2008,'Shared bills, from first-hand memory. Year not confirmed.'],
+['mfm','val',2009,'Toured together. Year not confirmed.'],
 ['uni','arc',2004,'Toured together after the first Unicorns album. Year not confirmed.'],
 ['uni','wea',2003,'Played La Sala Rossa, May 7, 2003.'],
 ['arc','wol',2003,'First show together, March 2003.'],
@@ -94,11 +100,10 @@ const venues=[
 {n:'Divan Orange',h:'Le Plateau-Mont-Royal',k:'Bar and venue',a:2004,b:2018.2,q:1,s:X+'montreal_venue_divan_orange_to_close_next_year'},
 {n:'Friendship Cove',h:'Griffintown',k:'Loft and venue',a:2005,b:2010.6,q:1,s:'https://thelinknewspaper.ca/article/the-sinking-of-the-friend-ship'}];
 const at={arc:[0],uni:[0,1],ada:[0],wea:[1],wol:[1],pat:[1],pla:[1,2],luy:[2],tal:[3],mir:[3],dis:[3]};
-const aka={tun:'tUnE-yArDs',smz:'A Silver Mt. Zion',ada:'Adam & the Amethysts',hrs:'H\u1E5A\u1E62\u1E6CA',pon:'Pony Up!',god:'GY!BE'};
-const unknown={duk:'Years not known yet'},spot={duk:{x:10,y:-235}}; // no links yet, so the layout would push it off to a corner
+const aka={tun:'tUnE-yArDs',smz:'A Silver Mt. Zion',ada:'Adam & the Amethysts',hrs:'H\u1E5A\u1E62\u1E6CA',pon:'Pony Up!',god:'GY!BE',duk:'Dukes of Archipelago, Grand Duke Archipelago',ctz:'Citizenship'};
 // Shared members with bands on another city's map: the band here, then the name over there
 const away=[['wol','Frog Eyes'],['wol','Swan Lake'],['wol','Hot Hot Heat'],['sun','Frog Eyes'],['sun','Swan Lake'],['fif','Frog Eyes'],['fif','Swan Lake']];
-const bands=Object.entries(B).map(([k,[n,a,b,g,s,q,h]])=>({n,a,b,g,s,...(q?{q:1}:{}),...(h?{h}:{}),...(aka[k]?{aka:aka[k]}:{}),...(unknown[k]?{when:unknown[k]}:{}),v:at[k]||[],t:[],...spot[k]}));
+const bands=Object.entries(B).map(([k,[n,a,b,g,s,q,h]])=>({n,a,b,g,s,...(q?{q:1}:{}),...(h?{h}:{}),...(aka[k]?{aka:aka[k]}:{}),v:at[k]||[],t:[]}));
 writeScene('scene-montreal.json',{town:'Montreal',from:1992,to:2014,checked:'2026-12-29',sounds,venues,bands,
   shared:shared.map(([x,y,n,a,k])=>[id[x],id[y],a||Math.floor(Math.max(B[x][1],B[y][1])),n,k||0]),
   bills:bills.map(([x,y,a,w])=>[id[x],id[y],a,a+1,w]),away:away.map(([x,n])=>[id[x],n])});

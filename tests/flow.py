@@ -170,7 +170,7 @@ with sync_playwright() as p:
 
     # Montreal ships with the site
     goto("Montreal"); check(cities()[0] == "Montreal" and find("unicorns") and "2000 to 2004" in text() and "Islands" in text(), "Montreal has its own bands and links")
-    check(find("tune-yards") and find("archipelago") and "Years not known yet" in text() and "Needs a vouch" in text(), "a band with no source says so")
+    check(find("archipelago") and "2007 to 2008" in text() and "CTZNSHP" in text() and "Valleys" in text(), "a band that changed its name leads to the later ones")
     find("wolf parade"); g.locator("#sheet [data-band='Frog Eyes']").first.click(); w(500)
     check(title() == "frog eyes" and cities()[0] == "Vancouver" and "Wolf Parade" in text(), "a shared member is shown across two cities, both ways")
     goto("Montreal"); addband("Test Mile Enders", "2006", shared="think about")
