@@ -19,13 +19,17 @@ hid:['The Hidden Words',2011,2013,null,W+'Clues_(band)',1],
 mfm:['Murder Ford Monument',2009,2010.95,1,'https://www.sonicbids.com/band/murderfordmonument/',1], // the Dukes under a new name
 ctz:['CTZNSHP',2011,2016,1,'http://www.midnightpoutine.ca/music/2011/12/11_up-and-coming_montreal_bands_of_2011/',1],
 val:['Valleys',2005,2013.95,3,'https://sonicbids.com/band/valleys',1],
+dor:['Dorian Hatchet',2005,2006.95,1,'http://telefauna.blogspot.com/2006/11/',1],
+mix:['Mixylodian',2006,2009.95,1,'http://telefauna.blogspot.com/2006/11/',1],
+par:['Parlovr',2006,2013.95,1,W+'Parlovr',1],
+say:['Say It Stranger',2004,2007.95,1,'https://www.saidthegramophone.com/archives/2004_10.php',1],
 cor:["Th' Corn Gangg",2005,2006,null,W+'Islands_(band)',1],
 mir:['Miracle Fortress',2005,NOW,1,W+'Miracle_Fortress'],
 ada:['Adam and the Amethysts',2004,2012,3,W+'Adam_and_the_Amethysts'],
 pat:['Pat Jordache',2010,2012,1,'https://cstrecords.com/pages/pat-jordache',1],
 dis:['Dishwasher',2006,2008,null,X+'socalled_kali_dishwasher_miracle_fortress_magnus-friendship',1],
 moz:["Mozart's Sister",2011,NOW,1,W+'Mozart%27s_Sister_(musician)',1],
-sha:['Shapes and Sizes',2009,2010.95,1,W+'Shapes_and_Sizes',1,'Victoria'],
+sha:['Shapes and Sizes',2007,2010.95,1,W+'Shapes_and_Sizes',1,'Victoria'],
 mag:['Magic Weapon',2005,2009.95,1,W+'Magic_Weapon'],
 sun:['Sunset Rubdown',2005,2009.9,1,W+'Sunset_Rubdown'],
 wol:['Wolf Parade',2003,NOW,1,W+'Wolf_Parade'],
@@ -61,8 +65,9 @@ set:['Set Fire to Flames',2001,2003.95,5,W+'Set_Fire_to_Flames'],
 sac:['Sackville',1994,2001,3,W+'Sackville_(band)']};
 const id=Object.fromEntries(Object.keys(B).map((k,i)=>[k,i]));
 // Bands that shared members: band, band, how many people, the year the link starts (when the later band began, if left out),
-// and 2 if it is only the same name in two sources, not confirmed. No people are named here, on purpose.
+// 2 if it is only the same name in two sources, not confirmed, and 3 for first-hand memory. No people are named here, on purpose.
 const shared=[
+['tel','dor',1],['dor','mix',1],['mix','par',1,2006,3],
 ['duk','mfm',3],['mfm','ctz',2],['duk','ctz',2],
 ['uni','isl',2],['uni','cor',2],['uni','clu',1],['uni','hid',2],['isl','cor',2],['isl','hid',1],['cor','hid',1],['clu','hid',1],
 ['isl','sis',1],['isl','pat',1],['sis','pat',1],['sis','tun',1],
@@ -80,6 +85,14 @@ const shared=[
 const bills=[
 ['duk','val',2008,'Shared bills, from first-hand memory. Year not confirmed.'],
 ['mfm','val',2009,'Toured together. Year not confirmed.'],
+['mfm','par',2009,'Toured together. Year not confirmed.'],
+['mir','mix',2006,'Played Divan Orange, November 28, 2006.'],
+['sis','par',2009,'Played Casa del Popolo, January 17, 2009.'],
+['sis','mix',2009,'Played Casa del Popolo, January 17, 2009.'],
+['mix','par',2009,'Played Casa del Popolo, January 17, 2009.'],
+['luy','tun',2008,'Played Casa del Popolo for POP Montreal, October 4, 2008.'],
+['luy','ada',2008,'Played Casa del Popolo for POP Montreal, October 4, 2008.'],
+['tun','ada',2008,'Played Casa del Popolo for POP Montreal, October 4, 2008.'],
 ['uni','arc',2004,'Toured together after the first Unicorns album. Year not confirmed.'],
 ['uni','wea',2003,'Played La Sala Rossa, May 7, 2003.'],
 ['arc','wol',2003,'First show together, March 2003.'],
@@ -99,11 +112,11 @@ const venues=[
 {n:'La Sala Rossa',h:'Le Plateau-Mont-Royal',k:'Ballroom and venue',a:2001,b:NOW,s:'https://medium.com/themain/history-lesson-la-sala-rossa-41870d1d2453'},
 {n:'Divan Orange',h:'Le Plateau-Mont-Royal',k:'Bar and venue',a:2004,b:2018.2,q:1,s:X+'montreal_venue_divan_orange_to_close_next_year'},
 {n:'Friendship Cove',h:'Griffintown',k:'Loft and venue',a:2005,b:2010.6,q:1,s:'https://thelinknewspaper.ca/article/the-sinking-of-the-friend-ship'}];
-const at={arc:[0],uni:[0,1],ada:[0],wea:[1],wol:[1],pat:[1],pla:[1,2],luy:[2],tal:[3],mir:[3],dis:[3]};
+const at={arc:[0],uni:[0,1],ada:[0],wea:[1],wol:[1],pat:[1],pla:[1,2],luy:[0,2],mix:[0,2],sis:[0],par:[0],tun:[0],tel:[1,2],tal:[3],mir:[2,3],dis:[3]};
 const aka={tun:'tUnE-yArDs',smz:'A Silver Mt. Zion',ada:'Adam & the Amethysts',hrs:'H\u1E5A\u1E62\u1E6CA',pon:'Pony Up!',god:'GY!BE',duk:'Dukes of Archipelago, Grand Duke Archipelago',ctz:'Citizenship'};
 // Shared members with bands on another city's map: the band here, then the name over there
 const away=[['wol','Frog Eyes'],['wol','Swan Lake'],['wol','Hot Hot Heat'],['sun','Frog Eyes'],['sun','Swan Lake'],['fif','Frog Eyes'],['fif','Swan Lake']];
 const bands=Object.entries(B).map(([k,[n,a,b,g,s,q,h]])=>({n,a,b,g,s,...(q?{q:1}:{}),...(h?{h}:{}),...(aka[k]?{aka:aka[k]}:{}),v:at[k]||[],t:[]}));
-writeScene('scene-montreal.json',{town:'Montreal',from:1992,to:2014,checked:'2026-12-29',sounds,venues,bands,
+writeScene('scene-montreal.json',{town:'Montreal',from:1992,to:2014,checked:'2026-12-29',gap:36,sounds,venues,bands,
   shared:shared.map(([x,y,n,a,k])=>[id[x],id[y],a||Math.floor(Math.max(B[x][1],B[y][1])),n,k||0]),
   bills:bills.map(([x,y,a,w])=>[id[x],id[y],a,a+1,w]),away:away.map(([x,n])=>[id[x],n])});
