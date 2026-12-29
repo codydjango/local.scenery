@@ -12,7 +12,7 @@ tun:['Tune-Yards',2006,2009,1,W+'Tune-Yards',1],
 tal:['Think About Life',2005,2012,2,W+'Think_About_Life'],
 pla:['Plants and Animals',2003,NOW,1,W+'Plants_and_Animals'],
 tel:['Telefauna',2004,2008,1,W+'Adam_and_the_Amethysts',1],
-duk:['Dukes of the Archipelago',2007,2008.95,1,'https://nowtoronto.com/music/murder-ford-monument/',1],
+duk:['Dukes of the Archipelago',2007,2008.95,1,'https://nowtoronto.com/music/murder-ford-monument/'], // years confirmed by someone who was there
 // Fanning out
 clu:['Clues',2007,2011,1,W+'Clues_(band)'],
 hid:['The Hidden Words',2011,2013,null,W+'Clues_(band)',1],
