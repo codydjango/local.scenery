@@ -1,0 +1,64 @@
+name: Safety copy
+
+# Once a day, saves what people added to the "safety-copy" release. Only the newest copy is kept, and it is kept
+# out of git, because git would remember things that were later covered, taken down or removed
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+    inputs:
+      anyway:
+        description: Replace the last copy even if the server now has much less
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: safety-copy
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SERVER: https://local-scenery.codydjango.workers.dev
+      ANYWAY: ${{ inputs.anyway && '--anyway' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Save a copy
+        shell: bash # so that a refused copy fails the run, pipe or not
+        run: |
+          work=$(mktemp -d); mkdir "$work/last" "$work/zip"
+          # Only "there is no release yet" may pass for a first run. Any other trouble stops here
+          if ! gh api "repos/$GH_REPO/releases/tags/safety-copy" > "$work/release.json" 2> "$work/err"; then
+            grep -q 'HTTP 404' "$work/err" || { cat "$work/err"; exit 1; }
+            gh release create safety-copy --prerelease --latest=false --title "Safety copy of what people added" \
+              --notes "Made once a day from the live site, and only when something changed. It has what any visitor can see: no account keys, and nothing that is covered or taken down. Only the newest copy is kept."
+            echo '{"assets":[]}' > "$work/release.json"
+          fi
+          newest=$(jq -r '[.assets[] | select(.name | endswith(".zip")) | select(.state == "uploaded")] | sort_by(.created_at) | last | .name // empty' "$work/release.json")
+          if [ -n "$newest" ]; then
+            gh release download safety-copy --pattern "$newest" --dir "$work/zip"
+            unzip -q "$work/zip/$newest" -d "$work/last"
+          fi
+          node scripts/save-copy.mjs "$SERVER" "$work/new" "$work/last" $ANYWAY | tee "$work/said"
+          keep=$newest
+          if [ "$(tail -n 1 "$work/said")" = new ]; then
+            keep="added-$(date -u +%Y-%m-%d)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.zip"
+            (cd "$work/new" && zip -qr "../$keep" .)
+            gh release upload safety-copy "$work/$keep"
+          fi
+          # The new copy is up before the old one goes. This also clears anything an earlier run left behind
+          jq -r --arg keep "$keep" '.assets[] | select(.name != $keep) | .id' "$work/release.json" | while read -r id; do
+            gh api -X DELETE "repos/$GH_REPO/releases/assets/$id"
+          done
