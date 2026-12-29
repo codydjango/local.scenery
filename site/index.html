@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>scenery.local</title>
-<meta name="claude:search" content="scenery.local, a working prototype of a local music scene map of Vancouver bands from 1992 to 2014, built from public sources with gaps marked. Drag through the years to watch bands form, share members and split while venues open and close along the timeline; tap a band for a small card showing where its facts came from, open its page, and add photos of show posters that link the bands on them. Contributors get a made-up guest name, add bands and memories, vouch for or flag what others add, and sign a short community code, read an About page with a short manifesto and notes on sources, privacy and AI, say they remember a band, look bands up while typing, say they remember something differently, follow a band or room, read its history, tag bands, rooms, posters and memories, find music by tag, mark their own writing as human, and can style a small profile box with their own CSS. Plain white with small bitmap and Verdana-style lettering, like a website from about 2000. Also called a band family tree, network graph or timeline.">
+<meta name="claude:search" content="scenery.local, a working prototype of a local music scene map of Vancouver and Montreal bands from 1992 to 2014, built from public sources with gaps marked. Drag through the years to watch bands form, share members and split while venues open and close along the timeline; tap a band for a small card showing where its facts came from, open its page, and add photos of show posters that link the bands on them. Contributors get a made-up guest name, add bands and memories, vouch for or flag what others add, and sign a short community code, read an About page with a short manifesto and notes on sources, privacy and AI, say they remember a band, look bands up while typing, say they remember something differently, follow a band or room, read its history, tag bands, rooms, posters and memories, find music by tag, mark their own writing as human, and can style a small profile box with their own CSS. Plain white with small bitmap and Verdana-style lettering, like a website from about 2000. Also called a band family tree, network graph or timeline.">
 <style>
 @font-face{font-family:Vera;src:url(fonts/dejavu.woff2);font-display:swap}
 @font-face{font-family:Vera;font-weight:700;src:url(fonts/dejavu-Bold.woff2);font-display:swap}
@@ -73,10 +73,10 @@ footer{border-top:1px solid #999;background:var(--soft);display:grid;grid-templa
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-const cols=['#cc0000','#0033cc','#008040','#b8860b','#7a1fa2'],bg='#ffffff',ink='#000000',BILL='#ff6600',MEMBER='#333333';
+const cols=['#cc0000','#0033cc','#008040','#b8860b','#7a1fa2','#0b7a8c'],bg='#ffffff',ink='#000000',BILL='#ff6600',MEMBER='#333333';
 const FADE=4; // years a finished band lingers as a ghost
-const HOME='vancouver'; // the city in scene.json. Every other city is made of what people add
-let home,city=HOME,cities={},atlas={},base,D,S,G,posters=[],store=null,files=null,draft=null,t=2004.5,sel=null,playing=false,show={s:true,b:true},ends=[],links,big=false;
+const HOME='vancouver',FILES={[HOME]:'scene.json',montreal:'scene-montreal.json'}; // the cities that ship with the site. Every other city is made of what people add
+let home,seeds={},city=HOME,cities={},atlas={},base,D,S,G,posters=[],store=null,files=null,draft=null,t=2004.5,sel=null,playing=false,show={s:true,b:true},ends=[],links,big=false;
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const memo=new Map(),mix=(c,a)=>{a=Math.round(Math.max(0,Math.min(1,a))*24)/24;const k=c+bg+a;let v=memo.get(k);if(!v)memo.set(k,v=blend(c,a));return v};
 const blend=(c,a)=>{const x=hex(c),y=hex(bg);return'#'+x.map((v,i)=>Math.round(v*a+y[i]*(1-a)).toString(16).padStart(2,'0')).join('')};
@@ -147,7 +147,7 @@ function ticks(){const w=D.to-D.from,n=Math.ceil(w/6),l=[];for(let y=D.from;y<=D
 function strip(){$('strip').setAttribute('aria-valuemin',D.from);$('strip').setAttribute('aria-valuemax',D.to);
   // Pack venues into as few rows as fit
   const rows=[];D.venues.forEach((v,i)=>{let r=D.venues.length>6&&rows.find(r=>r[r.length-1].b<v.a-.05&&(r[r.length-1].next===r[r.length-1].i+0||true));if(!r)rows.push(r=[]);r.push({...v,i})});
-  $('strip').innerHTML=rows.map(r=>'<div class="v">'+r.map(v=>`<b data-v="${v.i}" style="left:${pc(v.a)};width:${(Math.min(v.b,D.to)-v.a)/(D.to-D.from)*100-.4}%;${wide(v)?"overflow:hidden;text-overflow:ellipsis":""}">${wide(v)?esc(v.n):`<span class="${v.a>(D.from+D.to)/2+3?"l":"r"}">${esc(v.n)}</span>`}</b>`).join('')+'</div>').join('')+'<div id="axis">'+ticks().map(y=>`<span style="left:${y===D.from?'16px':pc(y)}">${y}</span>`).join('')+''+[...new Set(posters.map(p=>p.year))].filter(y=>y>=D.from&&y<D.to).map(y=>`<u style="left:${pc(y+.5)}"></u>`).join('')+'</div><div id="now"></div>';
+  $('strip').innerHTML=rows.map(r=>'<div class="v">'+r.map(v=>`<b data-v="${v.i}" style="left:${pc(v.a)};width:${(Math.min(v.b,D.to)-v.a)/(D.to-D.from)*100-.4}%;${wide(v)?"overflow:hidden;text-overflow:ellipsis":""}">${wide(v)?esc(v.n):`<span class="${v.a>(D.from+D.to)/2+3||v.b>D.from+(D.to-D.from)*.8?"l":"r"}">${esc(v.n)}</span>`}</b>`).join('')+'</div>').join('')+'<div id="axis">'+ticks().map(y=>`<span style="left:${y===D.from?'16px':pc(y)}">${y}</span>`).join('')+''+[...new Set(posters.map(p=>p.year))].filter(y=>y>=D.from&&y<D.to).map(y=>`<u style="left:${pc(y+.5)}"></u>`).join('')+'</div><div id="now"></div>';
 }
 const chip=i=>i<0||!D.bands[i]?'':`<button class="b" data-b="${i}" style="--c:${(cols[D.bands[i].g]||'#777777')}">${esc(D.bands[i].n)}</button>`;
 function pick(s,jump){
@@ -161,7 +161,7 @@ function pick(s,jump){
   else if(s.b!=null){const b=D.bands[s.b];
     const link=(u,x)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x)}</a>`,site=u=>new URL(u).hostname.replace(/^(www|en)\./i,'');
     const away=awayLinks(s.b),mem=links.filter(e=>e.k==='s'&&(e.i===s.b||e.j===s.b)),bl=links.filter(e=>e.k==='b'&&(e.i===s.b||e.j===s.b));
-    h+=`<h2>${esc(b.n)}</h2><p>${b.h?'From '+esc(b.h):b.g==null?'Sound not sorted yet':''}${b.aka?'<br><small>Also: '+esc(b.aka)+'</small>':''}<br>${b.s?(b.q?'About ':'')+span(b)+(b.q?' <small>(dates not confirmed)</small>':''):b.post?'<small>Seen on posters, '+span(b)+'</small>':b.from?'About '+span(b)+' <small>(dates not confirmed)</small>':'<small>Early 2000s, from first-hand memory</small>'}</p>${tagBar(bandOn(b),b.g)}${b.stub?'<p><em>Proposed band. Only the name is known so far.</em></p>':''}${rememberBar(bandOn(b))}${followBar(bandOn(b))}${joinedHTML(b)}${alsoHTML(b)}${sidesHTML(bandOn(b))}<h3>Shared members with</h3>`+
+    h+=`<h2>${esc(b.n)}</h2><p>${b.h?'From '+esc(b.h):b.g==null?'Sound not sorted yet':''}${b.aka?'<br><small>Also: '+esc(b.aka)+'</small>':''}<br>${b.s?(b.q?'About ':'')+span(b)+(b.q?' <small>(dates not confirmed)</small>':''):b.post?'<small>Seen on posters, '+span(b)+'</small>':b.from?'About '+span(b)+' <small>(dates not confirmed)</small>':`<small>${b.when||'Early 2000s'}, from first-hand memory</small>`}</p>${tagBar(bandOn(b),b.g)}${b.stub?'<p><em>Proposed band. Only the name is known so far.</em></p>':''}${rememberBar(bandOn(b))}${followBar(bandOn(b))}${joinedHTML(b)}${alsoHTML(b)}${sidesHTML(bandOn(b))}<h3>Shared members with</h3>`+
     (mem.length||away.length?'<ul>'+mem.map(e=>{const o=e.i===s.b?e.j:e.i,first=e.ks.every(k=>k===3);return`<li>${chip(o)}${e.weak?` <small>(${e.ks.includes(4)?'needs a vouch':'not confirmed'})</small>`:''}${first?'<br>'+vouchBar(shrT([e.i,e.j]),''):''}</li>`}).join('')+away.join('')+'</ul>':'<p><small>Nobody has linked this band yet. Were you there?</small></p>')+
     `<p><button class="go" data-k="band" data-name="${esc(b.n)}" data-from="${yr(b.a)}" data-to="${b.b>=D.now?'':yr(b.b)}">Add what you know</button><button class="go" data-k="memory" data-name="${esc(b.n)}">Add a memory</button>${differBtn(bandOn(b))}${mine2(b)&&myLv()>1?`<button class="go" data-same="${s.b}">Same as another band?</button>`:''}</p>`+
     (l=>l.length?'<h3>Memories</h3><ul>'+l.map(p=>memoryItem(p)).join('')+'</ul>':'')(posts.filter(p=>p.type==='memory'&&p.about==='band'&&names(b).includes(canon(p.name))))+
@@ -175,11 +175,11 @@ function pick(s,jump){
   el.innerHTML=h;el.hidden=false;el.scrollTop=0;S.resize();paint();frame();if(s.k==='who'&&accts[s.id])drawBox(plain?{...accts[s.id],css:''}:accts[s.id]);if(s.k==='edit')preview();if(FORM(s))drawPk();ack='';
 }
 // Where a fact came from: a published page, a show poster, or a guest whose word still needs a vouch
-const HOST={'wikipedia.org':'Wikipedia','wikipedia.com':'Wikipedia','last.fm':'Last.fm','wikiwand.com':'Wikipedia, by Wikiwand','thetyee.ca':'The Tyee','scoutmagazine.ca':'Scout Magazine','citr.ca':'CiTR','straight.com':'The Georgia Straight','bandcamp.com':'Bandcamp','vancouverisawesome.com':'Vancouver Is Awesome'};
+const HOST={'wikipedia.org':'Wikipedia','wikipedia.com':'Wikipedia','last.fm':'Last.fm','wikiwand.com':'Wikipedia, by Wikiwand','thetyee.ca':'The Tyee','scoutmagazine.ca':'Scout Magazine','citr.ca':'CiTR','straight.com':'The Georgia Straight','bandcamp.com':'Bandcamp','vancouverisawesome.com':'Vancouver Is Awesome','exclaim.ca':'Exclaim!','cstrecords.com':'Constellation Records','thelinknewspaper.ca':'The Link','medium.com':'Medium'};
 const outlet=u=>{const h=new URL(u).hostname.toLowerCase(),k=Object.keys(HOST).find(k=>h===k||h.endsWith('.'+k));return k?HOST[k]:h.replace(/^www\./,'')};
 const sourceOf=b=>(b.fixed?`Years changed by people who were there. <button class="more" data-hist="${esc(bandOn(b))}">See why</button><br>`:'')+(b.s?`<i></i>From <a href="${esc(b.s)}" target="_blank" rel="noopener">${esc(outlet(b.s))}</a>${b.q?'. Dates not confirmed.':''}`:b.post?`<i class="poster"></i>Seen on a <button class="more" data-p="${esc((posters.find(p=>p.ids.some(i=>D.bands[i]===b))||{}).id||'')}">show poster</button>`:b.from&&posts.some(p=>p.id===b.from)?(p=>`From ${whoLink(p.by)}<br>`+vouchBar('post-'+p.id,p.by))(posts.find(p=>p.id===b.from)):'From memory<br>'+vouchBar('base-'+slug(b.n),''));
 function tip(i){sel={b:i,tip:1};const b=D.bands[i],n=new Set(links.filter(e=>e.k==='s'&&(e.i===i||e.j===i)).flatMap(e=>[e.i,e.j])).size;
-  $('tip').innerHTML=`<button class="cls" data-t="x" aria-label="Close">×</button><strong>${esc(b.n)}</strong><p>${b.s||b.post||b.from?(b.q?'About ':'')+span(b):'Early 2000s'}${n>1?', shares members with '+(n-1)+(n===2?' band':' bands'):''}</p><p class="src">${sourceOf(b)}</p><button class="more" data-t="more">Open band page</button>`;
+  $('tip').innerHTML=`<button class="cls" data-t="x" aria-label="Close">×</button><strong>${esc(b.n)}</strong><p>${b.s||b.post||b.from?(b.q?'About ':'')+span(b):b.when||'Early 2000s'}${n>1?', shares members with '+(n-1)+(n===2?' band':' bands'):''}</p><p class="src">${sourceOf(b)}</p><button class="more" data-t="more">Open band page</button>`;
   $('tip').hidden=false;soon()}
 function placeTip(){const el=$('tip');if(!sel||!sel.tip){el.hidden=true;return}const b=D.bands[sel.b],o=life(b)>0;el.hidden=!o;if(!o)return;
   const p=S.framedGraphToViewport(S.getNodeDisplayData(String(sel.b))),W=$('graph').clientWidth,H=$('graph').clientHeight,w=el.offsetWidth,h=el.offsetHeight;
@@ -229,9 +229,9 @@ async function remove(id){const p=posters.find(p=>p.id===id);try{await store.doc
 function remerge(){if(big)return;posters=rawPosters.filter(p=>here(p)&&state('poster-'+p.id)==='ok');const was=sel&&sel.b!=null?D.bands[sel.b].n:null,wt=sel&&sel.tip;near=null;merge();strip();build();S.setGraph(G);if(was){const i=D.bands.findIndex(b=>b.n===was);sel=i<0?null:{b:i,...(wt?{tip:1}:{})}}cityBar();paint()}
 async function connect(){let c=window.claude;
   // No server behind this copy: keep what people add in their own browser, and say so
-  if(!c||!c.use){try{c=(await import('./local.js')).default;$('where').textContent='Test copy. What you add stays in this browser.'}catch(e){console.warn(e);store=false;if(city!==HOME)lost();return}}
+  if(!c||!c.use){try{c=(await import('./local.js')).default;$('where').textContent='Test copy. What you add stays in this browser.'}catch(e){console.warn(e);store=false;if(!cityOk(city))lost();return}}
   const [d,a]=await Promise.all([c.use('db').catch(()=>null),c.use('assets').catch(()=>null)]);store=d||false;files=a;
-  if(sel&&(sel.wall||sel.k))pick(sel);if(!d){if(city!==HOME)lost();return}listen(d);
+  if(sel&&(sel.wall||sel.k))pick(sel);if(!d){if(!cityOk(city))lost();return}listen(d);
   d.collection('posters').onSnapshot(s=>{const n=s.docs.map(x=>{const v=x.data();return{id:x.id,by:String(v.by||''),city:String(v.city||HOME),bands:(Array.isArray(v.bands)?v.bands:[]).map(String),year:+v.year||2004,when:String(v.when||''),room:String(v.room||''),artist:String(v.artist||''),story:String(v.story||''),img:String(v.img||''),human:v.human===true,at:+v.savedAt||0}}).filter(p=>p.bands.length);
     if(JSON.stringify(n)===JSON.stringify(rawPosters.map(({ids,v,...p})=>p)))return;rawPosters=n;remerge();if(sel&&sel.wall)pick({wall:1})},e=>console.warn(e))}
 $('wall').onclick=()=>pick({wall:1});
@@ -240,23 +240,22 @@ $('sheet').onclick=e=>{const b=e.target.closest('button');if(!b||contrib(b))retu
   else if(d.act==='edit'){const p=posters.find(p=>p.id===sel.p);draft={id:p.id,by:p.by,city:p.city,bands:p.bands.join('\n'),year:p.year,when:p.when,room:p.room,artist:p.artist,img:p.img,story:p.story,human:p.human};pick({add:1})}
   else if(d.act==='del'){if(b.dataset.sure)remove(sel.p);else{b.dataset.sure=1;b.textContent='Tap again to remove'}}else if(d.act==='save')save(b);else if(b.type==='button'&&d.act)return;else pick(b.dataset.b!=null?{b:+b.dataset.b}:{v:+b.dataset.v},true)};
 // ---- Cities: anyone with an account that signed the code can add one. It joins the list once a band was active there
-const here=x=>(x.city||HOME)===city,hasCity=id=>Object.hasOwn(cities,id),cityName=id=>id===HOME?home.town:hasCity(id)?cities[id].name:'';
+const here=x=>(x.city||HOME)===city,seeded=id=>Object.hasOwn(seeds,id),hasCity=id=>Object.hasOwn(cities,id),allCities=()=>[...Object.keys(seeds),...Object.keys(cities)],cityName=id=>seeded(id)?seeds[id].town:hasCity(id)?cities[id].name:'';
 const cityId=n=>tid(String(n).normalize('NFD').replace(/\p{M}/gu,''));
-const cityOk=id=>id===HOME||(hasCity(id)&&(state('city-'+id)==='ok'||(state('city-'+id)==='covered'&&cities[id].by===meId)));
-const sceneOf=id=>id===HOME?home:{...home,town:cityName(id),venues:[],bands:[],shared:[],bills:[]};
+const cityOk=id=>seeded(id)||(hasCity(id)&&(state('city-'+id)==='ok'||(state('city-'+id)==='covered'&&cities[id].by===meId)));
+const sceneOf=id=>seeded(id)?seeds[id]:{...home,town:cityName(id),venues:[],bands:[],shared:[],bills:[]};
 const ruled=()=>disputes.filter(d=>d.part==='years'&&d.from&&state('disp-'+d.id)==='ok'&&(settled(d)||{}).result==='changed').sort((a,b)=>rulings[a.id].at-rulings[b.id].at);
 const setYears=(o,d)=>{o.a=d.from;if(d.to)o.b=d.to+.99;else o.b=Math.max(o.b,d.from+.99)};
 // Which bands were in which city, and when. A band can be in several, and the years may overlap
 const inCity=(id,n)=>{const k=canon(n);return(Object.hasOwn(atlas,id)?atlas[id]:[]).find(o=>names(o).includes(k))};
-function chart(){atlas={[HOME]:home.bands.map(({n,a,b,aka})=>({n,a,b,aka}))};
-  const add=(id,n,a,b)=>{const o=inCity(id,n);if(o){if(!o.fromHome){o.a=Math.min(o.a,a);o.b=Math.max(o.b,b)}}else(Object.hasOwn(atlas,id)?atlas[id]:atlas[id]=[]).push({n,a,b})};
-  atlas[HOME].forEach(o=>{o.fromHome=1});
+function chart(){atlas=Object.fromEntries(Object.entries(seeds).map(([id,s])=>[id,s.bands.map(({n,a,b,aka})=>({n,a,b,aka,built:1}))]));
+  const add=(id,n,a,b)=>{const o=inCity(id,n);if(o){if(!o.built){o.a=Math.min(o.a,a);o.b=Math.max(o.b,b)}}else(Object.hasOwn(atlas,id)?atlas[id]:atlas[id]=[]).push({n,a,b})};
   posts.forEach(p=>{if(p.type==='band'&&state('post-'+p.id)==='ok')add(p.city,p.band,p.from,(p.to??p.from+1)+.99)});
   rawPosters.forEach(p=>{if(state('poster-'+p.id)==='ok')p.bands.forEach(n=>add(p.city||HOME,n,p.year,p.year+.99))});
   ruled().forEach(d=>{const o=(Object.hasOwn(atlas,d.city)?atlas[d.city]:[]).find(o=>bandOn(o)===d.on);if(o)setYears(o,d)})}
 const active=id=>Object.hasOwn(atlas,id)&&atlas[id].length>0;
 const byName=l=>l.sort((a,b)=>cityName(a).localeCompare(cityName(b)));
-const listed=()=>byName([HOME,...Object.keys(cities)].filter(id=>cityOk(id)&&active(id)));
+const listed=()=>byName(allCities().filter(id=>cityOk(id)&&active(id)));
 const elsewhere=n=>byName(Object.keys(atlas).filter(id=>id!==city&&cityOk(id)&&inCity(id,n)));
 const cityLink=id=>`<a class="b" href="#${esc(id)}">${esc(cityName(id))}</a>`;
 const inWhere=p=>here(p)||!cityOk(p.city)?'':` <small>in</small> ${cityLink(p.city)}`;
@@ -265,8 +264,8 @@ const awayChip=(n,id)=>`<button class="b" data-city="${esc(id)}" data-band="${es
 function cityBar(){$('cities').innerHTML=`<span aria-current="page">${esc(cityName(city)||'…')}</span>`+listed().filter(id=>id!==city).map(id=>`<a href="#${esc(id)}">${esc(cityName(id))}</a>`).join('');
   document.title=city===HOME||!cityName(city)?'scenery.local':cityName(city)+', scenery.local';$('big').hidden=city!==HOME;
   const m=$('msg'),bare=ready&&city!==HOME&&!D.bands.length;if(bare){m.dataset.bare=1;m.textContent='No bands in '+cityName(city)+' yet. Tap Add to put the first one on the map.'}else if(m.dataset.bare){delete m.dataset.bare;m.textContent=''}}
-// An added city runs over the same years as Vancouver, and further if its bands do
-function stretch(){D.from=Math.max(1950,Math.min(home.from,...D.bands.map(b=>yr(b.a))));D.to=Math.max(home.to,Math.min(new Date().getFullYear()+1,Math.max(0,...D.bands.map(b=>yr(b.b)+1))));t=Math.max(D.from,Math.min(D.to-.01,t))}
+// Other cities run over the same years as Vancouver, and further if the bands people add do
+function stretch(){const l=D.bands.filter(b=>b.from||b.post);D.from=Math.max(1950,Math.min(base.from,...l.map(b=>yr(b.a))));D.to=Math.max(base.to,Math.min(new Date().getFullYear()+1,Math.max(0,...l.map(b=>yr(b.b)+1))));t=Math.max(D.from,Math.min(D.to-.01,t))}
 // Land on a year when somebody was playing
 function settleYear(){if(D.bands.length&&!D.bands.some(b=>life(b)===1)){const b=D.bands.reduce((p,q)=>q.a<p.a?q:p);t=Math.max(D.from,Math.min(D.to-.01,b.a+.5))}}
 function setCity(id){if(id===city)return;if(big)swell();stop();draft=null;pick(null);city=id;D=null;remerge();t=Math.max(D.from,Math.min(D.to-.01,t));settleYear();S.getCamera().setState({x:.5,y:.5,ratio:1,angle:0});navbar();paint()}
@@ -281,6 +280,8 @@ const alsoHTML=b=>(l=>l.length?'<h3>Also in</h3><ul>'+l.map(id=>{const o=inCity(
 function awayLinks(i){const b=D.bands[i],hit=n=>names(b).includes(canon(n)),o=new Map();
   posts.filter(p=>p.type==='band'&&state('post-'+p.id)==='ok'&&cityOk(p.city)).forEach(p=>(hit(p.band)?p.with:p.with.some(hit)?[p.band]:[]).forEach(n=>{const j=findBand(n),k=canon(n);if(j===i||(j>=0&&links.some(e=>e.k==='s'&&(e.i===i&&e.j===j||e.i===j&&e.j===i))))return;
     const at=elsewhere(n)[0]||(here(p)?null:p.city),h=j>=0?chip(j):at?awayChip(n,at):'';if(h)o.set(k,{h,ok:(o.get(k)||{}).ok||okd.has('post-'+p.id)})}));
+  // The same for links that ship with a city: they lead to a band on another map
+  for(const id in seeds)(seeds[id].away||[]).forEach(([k,n])=>{const m=seeds[id].bands[k].n;(id===city&&hit(m)?[n]:id!==city&&hit(n)?[m]:[]).forEach(x=>{const at=elsewhere(x)[0];if(at)o.set(canon(x),{h:awayChip(x,at),ok:true})})});
   return[...o.values()].map(x=>`<li>${x.h}${x.ok?'':' <small>(needs a vouch)</small>'}</li>`)}
 // ---- Tags: anyone can use them, people with cred can make them. One application is a claim; two people, or one with cred, settle it
 let madeTags={},tagged=[];
@@ -348,7 +349,7 @@ const PARTS={years:'The years',who:'Who shared members',story:'What happened',el
 const roomOn=v=>'room-'+tid(v.n),topicSel=on=>{let i=D.bands.findIndex(b=>bandOn(b)===on);if(i>=0)return{b:i};i=D.venues.findIndex(v=>roomOn(v)===on);return i>=0?{v:i}:null};
 const topicLink=(on,n)=>{const x=topicSel(on);return!x?esc(n||'something'):x.b!=null?chip(x.b):`<button class="b" data-v="${x.v}">${esc(D.venues[x.v].n)}</button>`};
 const topicName=on=>{const x=topicSel(on);return!x?'':x.b!=null?D.bands[x.b].n:D.venues[x.v].n};
-const nowSays=on=>{const x=topicSel(on),o=x&&(x.b!=null?D.bands[x.b]:D.venues[x.v]);return o?span(o):''};
+const nowSays=on=>{const x=topicSel(on),o=x&&(x.b!=null?D.bands[x.b]:D.venues[x.v]);return o?o.when&&!o.fixed?o.when:span(o):''};
 const settled=d=>(r=>r&&DONE[r.result]?r:null)(rulings[d.id]),dOk=d=>state('disp-'+d.id)==='ok';
 const openSides=on=>disputes.filter(d=>here(d)&&(!on||d.on===on)&&!settled(d)&&state('disp-'+d.id)!=='down');
 const fans=on=>follows.filter(f=>f.on===on),following=on=>fans(on).some(f=>f.by===meId);
@@ -397,7 +398,7 @@ const state=x=>{const r=reviews[x];return r&&r.result==='down'?'down':!r&&openFl
 const nameOf=id=>!accts[id]?'someone':isOut(id)&&id!==meId?'Removed account':state('acct-'+id)==='ok'||id===meId?accts[id].name:'Name covered';
 const COVER={covered:'Covered until a curator has looked at it',down:'Taken down by a curator'};
 const flagBtn=(x,by)=>{if(!ready||!store||isOut(meId)||(by&&by===meId))return'';const mine=flags.some(f=>f.target===x&&f.by===meId&&openFlags(x).includes(f));return mine?'<small>You flagged this</small>':`<button class="more" data-flag="${esc(x)}">Flag</button>`};
-const flagged=()=>[...new Set(flags.map(f=>f.target))].filter(x=>openFlags(x).length&&state(x)!=='down'&&(city===HOME||!/^(mem|base)-/.test(x)));
+const flagged=()=>[...new Set(flags.map(f=>f.target))].filter(x=>openFlags(x).length&&state(x)!=='down'&&(!/^(mem|base)-/.test(x)||subject(x)));
 const takenDown=()=>Object.keys(reviews).filter(x=>reviews[x].result==='down');
 // The community code: signed once per version, before adding anything
 const CODE=5,signed=()=>!!(accts[meId]&&accts[meId].agreed>=CODE);let agreedNow=false;
@@ -468,10 +469,10 @@ const PAGES={
 hub:()=>`<h2>Add to ${esc(D.town)}</h2>${!ready||!store?notReady():`<p>No sign-up and no email. ${accts[meId]?'You are '+whoLink(meId):'You get a made-up name the first time you save.'}</p>
   <p><button class="go wide" data-k="band">A band</button><button class="go wide" data-k="memory">A memory</button><button class="go wide" data-act="add">A show poster</button><button class="go wide" data-k="cities">A new city</button></p>
   <p>What you add shows up right away, with a ? until someone vouches for it. Anyone can flag something that is wrong or hurtful, and a curator will look at it.</p><p><button class="more" data-k="code">Read the community code</button></p>`}`,
-cities:()=>{const reg=signed(),w=bareCities();return`<h2>Cities</h2><ul>${listed().map(id=>`<li>${id===city?`<strong>${esc(cityName(id))}</strong> <small>you are here</small>`:cityLink(id)}${id===HOME?'':`<br><small>Added by</small> ${whoLink(cities[id].by)} ${flagBtn('city-'+id,cities[id].by)}`}</li>`).join('')}</ul>
+cities:()=>{const reg=signed(),w=bareCities();return`<h2>Cities</h2><ul>${listed().map(id=>`<li>${id===city?`<strong>${esc(cityName(id))}</strong> <small>you are here</small>`:cityLink(id)}${seeded(id)?'':`<br><small>Added by</small> ${whoLink(cities[id].by)} ${flagBtn('city-'+id,cities[id].by)}`}</li>`).join('')}</ul>
   ${w.length?`<h3>Waiting for a first band</h3><p>These join the list at the top once they have a band.</p><ul>${w.map(id=>`<li>${id===city?`<strong>${esc(cityName(id))}</strong> <small>you are here</small>`:cityLink(id)}<br><small>Added by</small> ${whoLink(cities[id].by)} ${flagBtn('city-'+id,cities[id].by)}${cities[id].by===meId&&!cityUsed(id)?`<button class="more" data-dropcity="${esc(id)}">Remove</button>`:''}</li>`).join('')}</ul>`:''}
   <h3>Add a city</h3>${!ready||!store?notReady():isOut(meId)?'<p>This account is out.</p>':reg?'<p>Know a scene that is not here? Start it.</p><button class="go" data-k="city">Add a city</button>':'<p>Only registered accounts can add a city. To register, sign the community code. It takes no email and no real name.</p><button class="go" data-k="city">Register</button>'}`},
-city:()=>`<div class="form"><h2>Add a city</h2><label>City name<input id="f-city" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Montreal"></label><p><small>It joins the list under the title once it has its first band.</small></p><p id="err" role="alert"></p><button class="go" data-act="savecity">Add this city</button></div>`,
+city:()=>`<div class="form"><h2>Add a city</h2><label>City name<input id="f-city" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Halifax"></label><p><small>It joins the list under the title once it has its first band.</small></p><p id="err" role="alert"></p><button class="go" data-act="savecity">Add this city</button></div>`,
 band:s=>`<div class="form"><h2>${s.name?'Add to this band':'Add a band'}</h2>${active(city)?'':`<p>Add the first band and ${esc(D.town)} joins the list of cities.</p>`}
   <label>Band name</label>${single('name',s.name||'','Start typing')}
   <p><strong>When were they in ${esc(D.town)}?</strong></p><div class="two"><label>From<input id="f-from" inputmode="numeric" maxlength="4" value="${esc(s.from||yr(t))}"></label><label>To <small>if you know</small><input id="f-to" inputmode="numeric" maxlength="4" value="${esc(s.to||'')}"></label></div><p><small>Rough years are fine.</small></p>
@@ -577,9 +578,9 @@ const mind=()=>{if(!signed())throw new Error('Please sign the community code fir
 const reveal=x=>{sel=null;pick(x,true);t=Math.max(D.from,Math.min(D.to-.01,t));paint()};
 const ACTS={
 joinb:b=>sending(b,async()=>{const n=val('to'),i=findBand(n),f=D.bands[sel.b];if(i<0)throw new Error('That band is not on the map.');if(i===sel.b)throw new Error('That is the same page. Pick the other one.');await join(null,f.n,D.bands[i].n)}),
-savecity:b=>sending(b,async()=>{const name=val('city').replace(/\s+/g,' '),id=cityId(name),like=[HOME,...Object.keys(cities)].find(i=>near2(i,id));
+savecity:b=>sending(b,async()=>{const name=val('city').replace(/\s+/g,' '),id=cityId(name),like=allCities().find(i=>near2(i,id));
   if(!signed())throw new Error('Only registered accounts can add a city.');mind();if(!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’\-]{1,39}$/u.test(name))throw new Error('What is the city called? Use letters, spaces and dashes.');
-  if(id===HOME||hasCity(id)){if(!cityOk(id))throw new Error('That city cannot be added.');throw new Error(cityName(id)+' is already here.')}
+  if(seeded(id)||hasCity(id)){if(!cityOk(id))throw new Error('That city cannot be added.');throw new Error(cityName(id)+' is already here.')}
   if(like&&cityOk(like)&&ack!=='city-'+id){ack='city-'+id;throw new Error('Did you mean '+cityName(like)+'? Change the name, or save again to add a new city.')}
   if(bareCities().filter(i=>cities[i].by===meId).length>=5)throw new Error('You have five cities waiting for a first band. Fill one of those in first.');
   await put('cities',id,{name,by:meId,at:Date.now()});openCity(id);pick({k:'band'})}),
@@ -608,7 +609,7 @@ function contrib(b){const d=b.dataset;if(d.act==='sign'){const next=sel.next;agr
   else if(d.rule)sending(b,async()=>{const x=disputes.find(q=>q.id===sel.id);if(myLv()<2)throw new Error('Only a trusted curator can settle this.');if(x.by===meId)throw new Error('Somebody else has to settle yours.');if(!val('why2'))throw new Error('Say why. They took the time to tell you.');await put('rulings',x.id,{result:d.rule,why:val('why2'),...(d.rule==='changed'&&x.part==='years'?{was:nowSays(x.on)}:{}),by:meId,at:Date.now()});const to=topicSel(x.on);sel=null;pick(to||{k:'queue'},true)});
   else if(d.crown){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to trust them with this scene'}else if(myLv()>1)put('accounts',d.crown,{...accts[d.crown],curator:true}).catch(e=>console.warn(e))}else if(d.tagit){const h=$('sheet').querySelector('h2');pick({k:'picktag',on:d.tagit,g:d.g===''?null:+d.g,what:d.tagit.startsWith('post-')?'This memory':sel&&sel.p?'This poster':h?h.textContent:'',back:sel})}else if(d.flag)pick({k:'flag',x:d.flag,back:sel&&!sel.tip?sel:sel?{b:sel.b}:null});else if(d.judge)judge(b);else if(d.reason==='wrong'&&topicOfFlag(sel.x)){const on=topicOfFlag(sel.x);sel=null;pick({k:'differ',on,part:'story'})}else if(d.reason)sending(b,async()=>{const x=sel.x,back=sel.back;inOrOut();await me();const at=Date.now();await put('flags',x+'__'+meId,{target:x,by:meId,reason:d.reason,note:val('why').slice(0,300),at});sel=null;pick({k:'heard',flag:d.reason,at,back})});else if(d.who)pick({k:'who',id:d.who});else if(d.k)pick({k:d.k,name:d.name||'',from:d.from||'',to:d.to||''});else if(d.be){become(d.be);openMe()}else if(d.drop){if(b.dataset.sure)drop('posts',d.drop).catch(e=>{console.warn(e);b.textContent='Could not remove it'});else{b.dataset.sure=1;b.textContent='Tap again to remove'}}else if(ACTS[d.act])ACTS[d.act](b);else return false;return true}
 // Added bands join the graph. A shared member needs no name: the link is what matters
-function mergePosts(){const mk=(n,p)=>{let i=findBand(n);if(i<0){i=D.bands.length;const o=city===HOME?null:home.bands.find(b=>names(b).includes(canon(n)));D.bands.push({n,a:p.from,b:(p.to??p.from+1)+.99,g:o?o.g:null,...(o&&o.aka?{aka:o.aka}:{}),s:'',q:1,v:[],t:[],from:p.id,...(canon(p.band)!==canon(n)?{stub:1}:{})})}return i};
+function mergePosts(){const mk=(n,p)=>{let i=findBand(n);if(i<0){i=D.bands.length;const o=Object.keys(seeds).filter(c=>c!==city).flatMap(c=>seeds[c].bands).find(b=>names(b).includes(canon(n)));D.bands.push({n,a:p.from,b:(p.to??p.from+1)+.99,g:o?o.g:null,...(o&&o.aka?{aka:o.aka}:{}),s:'',q:1,v:[],t:[],from:p.id,...(canon(p.band)!==canon(n)?{stub:1}:{})})}return i};
   for(const p of [...posts].filter(p=>p.type==='band'&&here(p)&&state('post-'+p.id)==='ok').sort((a,b)=>a.at-b.at)){const i=mk(p.band,p),b=D.bands[i],_=b.stub?(delete b.stub,b.a=p.from,b.b=(p.to??p.from+1)+.99):0,k=okd.has('post-'+p.id)?5:4;(b.posts||=[]).push(p.id);
     for(const n of p.with){if(findBand(n)<0&&!inCity(city,n)&&elsewhere(n).length)continue; // that band was never here: its page still shows the link
       const j=mk(n,p),o=D.bands[j];D.shared.push([i,j,Math.max(b.a,o.a),1,k]);(b.nb||=[]).push(j);(o.nb||=[]).push(i)}}}
@@ -617,7 +618,7 @@ function listen(d){const need=new Set(['accounts','posts','vouches','flags','rev
   on('accounts',l=>{accts=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{name:str(v.name)||'Guest',renames:+v.renames||0,blurb:str(v.blurb),...(v.human===true?{human:true}:{}),css:str(v.css),top:Object.fromEntries(Object.entries(v.top||{}).map(([y,b])=>[y,Array.isArray(b)?b.map(str):[]])),made:+v.made||0,...(+v.seen?{seen:+v.seen}:{}),...(v.seenIn?{seenIn:Object.fromEntries(Object.entries(v.seenIn).map(([c,n])=>[c,+n||0]))}:{}),...(+v.agreed?{agreed:+v.agreed,agreedAt:+v.agreedAt||0}:{}),...(v.curator===true?{curator:true}:{})}]}))});
   on('posts',l=>{posts=l.map(x=>{const v=x.data(),A=z=>Array.isArray(z)?z:[];return v.type==='band'?{id:x.id,type:'band',city:str(v.city)||HOME,band:str(v.band),from:+v.from||2004,to:v.to==null?null:+v.to,with:A(v.with).map(str),note:str(v.note),...(v.human===true?{human:true}:{}),at:+v.at||0,by:str(v.by)}:{id:x.id,type:'memory',city:str(v.city)||HOME,about:v.about==='room'?'room':'band',name:str(v.name),year:+v.year||null,text:str(v.text),...(v.human===true?{human:true}:{}),at:+v.at||0,by:str(v.by)}}).filter(p=>p.type==='band'?key(p.band):p.text)});
   on('disputes',l=>{disputes=l.map(x=>{const v=x.data();return{id:x.id,city:str(v.city)||HOME,on:str(v.on),name:str(v.name),part:str(v.part),text:str(v.text),...(+v.from?{from:+v.from}:{}),...(+v.to?{to:+v.to}:{}),...(v.human===true?{human:true}:{}),by:str(v.by),at:+v.at||0}})});
-  on('cities',l=>{cities=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{name:str(v.name),by:str(v.by),at:+v.at||0}]}).filter(([i,x])=>x.name&&i!==HOME))});
+  on('cities',l=>{cities=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{name:str(v.name),by:str(v.by),at:+v.at||0}]}).filter(([i,x])=>x.name&&!seeded(i)))});
   on('merges',l=>{merges=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{from:str(v.from),to:str(v.to),by:str(v.by),at:+v.at||0}]}))});
   on('follows',l=>{follows=l.map(x=>{const v=x.data();return{id:x.id,on:str(v.on),by:str(v.by),at:+v.at||0}})});
   on('rulings',l=>{rulings=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{result:str(v.result),why:str(v.why),was:str(v.was),by:str(v.by),at:+v.at||0}]}))});
@@ -657,7 +658,7 @@ let small;function swell(){big=!big;pick(null);stop();
   if(big){$('msg').textContent='Playing for five seconds to measure speed…';t=2000;tm={s:performance.now(),n:0,w:0};toggle()}else $('msg').textContent=''}
 $('big').onclick=swell;
 async function start(k){
-  try{const [r]=await Promise.all([fetch('scene.json'),document.fonts.load('12px Vera').catch(()=>{}),document.fonts.load('bold 12px Vera').catch(()=>{})]);home=await r.json();city=hashCity();merge();if(k.t)t=k.t;strip();build();mount();cityBar();paint();icon();
+  try{const [r]=await Promise.all([Promise.all(Object.values(FILES).map(f=>fetch(f).then(x=>x.json()))),document.fonts.load('12px Vera').catch(()=>{}),document.fonts.load('bold 12px Vera').catch(()=>{})]);Object.keys(FILES).forEach((id,i)=>{seeds[id]=r[i]});home=seeds[HOME];city=hashCity();merge();if(k.t)t=k.t;strip();build();mount();cityBar();paint();icon();
     $('msg').textContent='Drag the years, or tap a band';setTimeout(()=>{if(!big&&!$('msg').dataset.bare)$('msg').textContent=''},6000);if(k.draft)draft=k.draft;if(k.form)form=k.form;if(k.sel&&!k.sel.p)k.sel.tip?tip(k.sel.b):pick(k.sel);connect();
   }catch(e){console.error(e);$('msg').textContent='The graph could not start. This page needs WebGL, which this browser has turned off.'}}
 const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>{keep();const f=sel&&FORM(sel)&&sel.k?{sel,v:Object.fromEntries([...document.querySelectorAll('#sheet input,#sheet textarea,#sheet select')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))}:null;return{t,sel:sel&&sel.k?null:sel,draft,form:f}});

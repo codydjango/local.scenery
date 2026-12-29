@@ -1,6 +1,6 @@
 # scenery.local
 
-A map of local music scenes that you scrub through time. Bands appear, share members and bills, and split up. The first city is Vancouver, and people can add others.
+A map of local music scenes that you scrub through time. Bands appear, share members and bills, and split up. The first cities are Vancouver and Montreal, and people can add others.
 
 This is an early prototype. It is inspired by Wikimedia, though the two are not connected, and is working towards being a nonprofit.
 
@@ -17,7 +17,7 @@ This is an early prototype. It is inspired by Wikimedia, though the two are not 
 
 ```
 npm install
-npm run build   # works out where the bands sit and writes site/scene.json
+npm run build   # works out where the bands sit and writes the scene files
 npm start       # then open http://localhost:8000
 ```
 
@@ -35,8 +35,9 @@ Every push to `main` runs the tests, then updates https://codydjango.github.io/l
 |---|---|
 | `site/index.html` | The whole site: page, styles and code |
 | `site/local.js` | Keeps things in the browser when there is no server |
-| `site/scene.json` | The Vancouver scene, made by the build script |
-| `scripts/build-vancouver.mjs` | Bands, links, rooms and their sources. Edit this, then run the build |
+| `site/scene.json`, `site/scene-montreal.json` | The Vancouver and Montreal scenes, made by the build scripts |
+| `scripts/build-vancouver.mjs`, `scripts/build-montreal.mjs` | Bands, links, rooms and their sources. Edit these, then run the build |
+| `scripts/scene.mjs` | Works out where the bands sit. Shared by every city |
 | `.github/workflows/staging.yml` | Tests, then updates the staging site |
 | `tests/flow.py` | Goes through the site as several people. Needs Python, Playwright and Chrome |
 
