@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>scenery.local</title>
+<meta name="claude:search" content="scenery.local, a working prototype of a local music scene map of Vancouver bands from 1992 to 2014, built from public sources with gaps marked. Drag through the years to watch bands form, share members and split while venues open and close along the timeline; tap a band for a small card showing where its facts came from, open its page, and add photos of show posters that link the bands on them. Contributors get a made-up guest name, add bands and memories, vouch for or flag what others add, and sign a short community code, read an About page with a short manifesto and notes on sources, privacy and AI, say they remember a band, look bands up while typing, say they remember something differently, follow a band or room, read its history, tag bands, rooms, posters and memories, find music by tag, mark their own writing as human, and can style a small profile box with their own CSS. Plain white with small bitmap and Verdana-style lettering, like a website from about 2000. Also called a band family tree, network graph or timeline.">
+<style>
+@font-face{font-family:Vera;src:url(fonts/dejavu.woff2);font-display:swap}
+@font-face{font-family:Vera;font-weight:700;src:url(fonts/dejavu-Bold.woff2);font-display:swap}
+@font-face{font-family:Silkscreen;src:url(fonts/silkscreen.woff2);font-display:swap}
+:root{color-scheme:light;--bg:#fff;--ink:#000;--dim:#595959;--line:#ccc;--card:#fff;--red:#d1410c;--link:#0000cc;--soft:#eee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 Verdana,Vera,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,#year{font-family:Silkscreen,Verdana,sans-serif;font-weight:400;margin:0;line-height:1}
+button,input{font:inherit;color:inherit}a{color:var(--link)}button{cursor:pointer;background:none;border:0;min-height:44px}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;gap:12px;align-items:center;padding:6px 12px 2px;background:var(--soft)}
+h1{font-size:24px;white-space:nowrap}header div{flex:1;position:relative;max-width:300px;margin-left:auto}@media(max-width:699px){h1{font-size:14px}header{gap:8px;padding:6px 8px}}
+#find{width:100%;height:40px;font-size:16px;border:1px solid #777;border-radius:0;background:var(--card);padding:0 10px}
+hgroup p{margin:3px 0 0;font-weight:700}
+@media(max-width:699px){nav{gap:4px 14px!important}}nav{display:flex;gap:4px 18px;padding:0 12px;border-bottom:1px solid #999;background:var(--soft)}nav button{color:var(--link);text-decoration:underline;white-space:nowrap;padding:0;min-height:40px}nav #mine{margin-left:auto;overflow:hidden;text-overflow:ellipsis}nav #addb{font-weight:700}
+#hits{position:absolute;top:46px;left:0;right:0;z-index:9;background:var(--card);border:1px solid #777;max-width:none}
+#hits button{color:var(--link);text-decoration:underline;display:block;width:100%;text-align:left;padding:0 10px}#hits button:hover{background:var(--line)}
+</style>
+<header><hgroup><h1>scenery.local</h1><p>Vancouver</p></hgroup><div><input id="find" type="search" placeholder="Find a band" aria-label="Find a band or venue" autocomplete="off"><div id="hits" hidden></div></div></header>
+<nav aria-label="Main"><button id="addb">Add</button><button id="queue">Vouch</button><button id="tagsb">Tags</button><button id="wall">Posters</button><button id="mine">You</button></nav>
+<style>
+main{flex:1;position:relative;min-height:0;overflow:hidden}#graph{position:absolute;inset:0;touch-action:none}
+#hud{position:absolute;left:16px;top:10px;pointer-events:none}#year{font-size:48px;color:var(--ink)}#count{font-size:13px;color:var(--dim)}
+#keys{position:absolute;right:10px;top:8px;display:grid;justify-items:end}
+#keys button{font-size:13px;display:flex;gap:7px;align-items:center;min-height:36px;padding:0 6px}#keys button[aria-pressed=false]{color:var(--dim);text-decoration:line-through}
+#keys #dig{color:var(--link);text-decoration:underline}#keys i{width:22px;border-top:3px solid #333}#keys #kb i{border-top:3px solid #f60}
+#tip{position:absolute;z-index:4;width:236px;background:#fff;border:1px solid #000;padding:8px 10px;box-shadow:3px 3px 0 #bbb}#tip strong{display:block;font-size:14px;padding-right:34px}#tip p{margin:2px 0}
+#tip .cls{position:absolute;right:0;top:0;width:44px;height:44px;font-size:20px;line-height:1}#tip .more,.src .more{color:var(--link);text-decoration:underline;padding:0;min-height:40px}
+.src{border-top:1px solid var(--line);padding-top:5px;margin-top:6px!important}.src i{display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid #036;background:#036}.src i.poster{background:#f60;border-color:#f60}#tip .vb .more{display:block}.src i.guest{background:#fff;border-style:dashed;border-color:#8a5a00}
+#msg{position:absolute;inset:auto 16px 12px;text-align:center;color:var(--dim);font-size:13px;pointer-events:none}
+#sheet{position:absolute;right:0;top:0;bottom:0;width:340px;background:var(--card);border-left:1px solid #999;overflow:auto;padding:14px 16px 20px;z-index:5}
+#sheet h2{font-size:22px;line-height:1.1;padding-right:48px}#sheet h3{font-size:13px;margin:14px -16px 4px;padding:4px 16px;background:var(--soft);border-block:1px solid var(--line)}#sheet p{margin:4px 0}#sheet small{color:var(--dim);font-size:13px}
+main.tall #graph{right:340px}#sheet img{display:block;max-width:100%;height:auto;border:1px solid #999}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:10px}#grid button{display:block;text-align:left;padding:0;color:var(--link)}#grid img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;margin-bottom:4px}
+#sheet .go{background:var(--soft);border:2px outset #ddd;padding:0 14px;margin:8px 8px 0 0}
+.form label{display:block;margin-top:12px;font-weight:700}.form input:not([type=file]),.form textarea{display:block;width:100%;margin-top:3px;padding:8px;font-size:16px;font-weight:400;border:1px solid #777;border-radius:0;background:#fff}.form input[type=file]{display:block;margin-top:6px;min-height:44px;width:100%;font-weight:400}.form small{font-weight:400}#err{color:#b00020;font-weight:700}
+#sheet .wide{display:block;width:100%;text-align:left;font-weight:700}.two{display:flex;gap:12px}.two label{flex:1}#sheet .more{color:var(--link);text-decoration:underline;padding:0;min-height:36px}
+.vb i{display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid #036;background:#036}.vb .more{margin-right:10px}#sheet .out{border-color:#b00020;color:#b00020;font-weight:700}.tag{display:inline-block;border:1px solid #777;background:#ffffe1;color:#222;font-size:12px;line-height:1.3;padding:1px 6px;white-space:nowrap;min-height:0}button.tag{position:relative;margin:4px 6px 4px 0;padding:4px 7px}button.tag::after{content:"";position:absolute;inset:-9px -3px}button.tag:hover,button.tag[aria-pressed=true]{background:#036;color:#fff}.tags{display:flex;flex-wrap:wrap;align-items:center;margin:4px 0}.tags.big button.tag{font-size:14px;padding:8px 10px;margin:5px 8px 5px 0}.tags.big button.tag::after{inset:-3px}.form .tick{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;font-weight:400}.form .tick input{width:20px!important;height:20px;margin:0!important;flex:none}.about{font-size:14px;line-height:1.55}#sheet .about p{margin:0 0 12px}#sheet .about h3{margin-top:22px;margin-bottom:12px}#sheet ul.dots{list-style:square;padding-left:20px;margin:0 0 12px}#sheet .dots li{border:0;padding:2px 0}.yr{margin:0 14px 0 -8px}.follow{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}#sheet .sm{padding:0 10px;font-size:12px;margin:6px 6px 0 0}.go[aria-pressed=true]{border-style:inset!important;background:#036!important;color:#fff}.st{color:#036}#sheet .side{padding:8px 0}.steps{padding-left:22px}#sheet .steps li{border:0;color:var(--dim)}#sheet .steps .ok{color:#000;font-weight:700}.form select{display:block;width:100%;margin-top:3px;height:44px;font:inherit;font-size:16px;font-weight:400;border:1px solid #777;border-radius:0;background:#fff;color:#000;padding:0 8px}.side small,.side em{line-height:1.5}#sheet li .b[data-who]{margin-right:6px}.pk{margin-top:3px}.pick{display:inline-flex;align-items:center;border:1px solid #777;background:var(--soft);padding-left:8px;margin:0 6px 6px 0;font-size:14px}.pick small{margin-left:5px}.pick button{width:40px;min-height:40px;font-size:20px;line-height:1;padding:0}.sug{border:1px solid #777;border-top:0;background:#fff}.sug button{display:block;width:100%;text-align:left;padding:0 10px;color:var(--link);text-decoration:underline;font-size:14px;border-bottom:1px solid var(--line)}.sug .new{color:#000;font-weight:700;text-decoration:none}.is{display:block;margin-top:3px}.code{padding-left:22px;margin:8px 0}#sheet .code li{border:0;padding:5px 0}.why{border-left:4px solid var(--red);padding-left:8px;margin:8px 0!important}.vb i.guest{background:#fff;border-style:dashed;border-color:#8a5a00}q{overflow-wrap:anywhere}.form input:disabled{background:var(--soft)}
+#box{contain:content;overflow:auto;min-height:120px;max-height:420px;position:relative;isolation:isolate;border:1px solid #999;margin:8px 0}
+#x{position:absolute;right:6px;top:4px;width:44px;font-size:26px}
+#sheet .b{display:inline-flex;align-items:center;min-height:32px;padding:0;margin:0 14px 0 0;color:var(--link);text-decoration:underline;text-align:left}#sheet .b[data-b]::before{content:"";width:9px;height:9px;margin-right:5px;background:var(--c);flex:none}
+#sheet ul{list-style:none;margin:0;padding:0}#sheet li{padding:4px 0;border-bottom:1px solid var(--line)}
+main.open #graph{right:340px}
+@media(max-width:699px){main.tall #graph{right:0}main.tall #sheet{height:100%}main.open #graph{right:0;bottom:56%}main.open #keys{display:none}main.open #year{font-size:26px}main.open #count{display:none}#sheet{width:auto;left:0;top:auto;height:56%;border-left:0;border-top:1px solid #999}#hud{left:12px}#year{font-size:40px}}
+</style>
+<main><div id="graph" aria-label="Map of bands and the links between them"></div>
+<div id="hud"><div id="year">2004</div><div id="count"></div></div>
+<div id="keys"><button id="ks" aria-pressed="true"><i></i>Shared members</button><button id="kb" aria-pressed="true"><i></i>Shared bills, records</button><button id="dig">Dig for a small band</button></div>
+<div id="tip" role="dialog" aria-label="About this band" hidden></div><div id="msg">Loading the scene…</div><section id="sheet" hidden aria-live="polite"></section></main>
+<style>
+footer{border-top:1px solid #999;background:var(--soft);display:grid;grid-template-columns:56px minmax(0,1fr);padding:0 12px 6px 0}
+#play{align-self:stretch;font-size:0;display:grid;place-items:center}#play svg{width:26px;fill:var(--ink)}
+#strip{position:relative;touch-action:none;cursor:ew-resize;padding-top:4px;user-select:none;-webkit-user-select:none}
+.v{position:relative;height:17px}.v b{position:absolute;top:2px;height:15px;background:#d2d2d2;font:11px/15px Verdana,Vera,sans-serif;white-space:nowrap;padding:0 4px;color:#444;cursor:pointer}
+.v b span{position:absolute;color:#333;top:0}.v .r{left:100%;padding-left:4px}.v .l{right:100%;padding-right:4px}
+.v b.on{background:#036;color:var(--bg)}.v b.sel{background:var(--red);color:var(--bg)}
+#axis{position:relative;height:20px;font-size:12px;color:var(--dim);border-top:1px solid #777}#axis u{position:absolute;top:-4px;width:7px;height:7px;margin-left:-3px;background:#f60;pointer-events:none}#axis span{position:absolute;transform:translateX(-50%)}
+#now{position:absolute;top:0;bottom:20px;width:3px;margin-left:-1.5px;background:var(--red);pointer-events:none}#now::after{content:"";position:absolute;bottom:-9px;left:-9px;width:21px;height:21px;border-radius:50%;background:var(--red)}
+#foot{grid-column:1/-1;padding-left:12px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:8px}#foot button{font-size:12px;color:var(--link);text-decoration:underline;min-height:36px;white-space:nowrap}
+</style>
+<footer><button id="play" aria-label="Play through the years"></button>
+<div id="strip" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1992" aria-valuemax="2014"></div>
+<div id="foot"><span><button id="abt">About</button></span><button id="big">Test with 5,000 bands</button></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/graphology@0.26.0/dist/graphology.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sigma@3.0.2/dist/sigma.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const cols=['#cc0000','#0033cc','#008040','#b8860b','#7a1fa2'],bg='#ffffff',ink='#000000',BILL='#ff6600',MEMBER='#333333';
+const FADE=4; // years a finished band lingers as a ghost
+let base,D,S,G,posters=[],store=null,files=null,draft=null,t=2004.5,sel=null,playing=false,show={s:true,b:true},ends=[],links,big=false;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const memo=new Map(),mix=(c,a)=>{a=Math.round(Math.max(0,Math.min(1,a))*24)/24;const k=c+bg+a;let v=memo.get(k);if(!v)memo.set(k,v=blend(c,a));return v};
+const blend=(c,a)=>{const x=hex(c),y=hex(bg);return'#'+x.map((v,i)=>Math.round(v*a+y[i]*(1-a)).toString(16).padStart(2,'0')).join('')};
+// How present a band is at time t: 0 not yet, 1 playing, then fading
+const life=b=>t<b.a?0:t<=b.b?1:Math.max(0,1-(t-b.b)/FADE)*.45;
+const yr=x=>Math.floor(x),span=b=>(yr(b.a)===yr(b.b)?yr(b.a):yr(b.a)+' to '+(b.b>=D.now?'now':yr(b.b)));
+// Posters add to the scene: bands on one poster shared a bill, and new names become new bands
+const key=n=>String(n).toLowerCase().replace(/^the /,'').replace(/[^\p{L}\p{N}]/gu,'');
+const names=b=>[b.n,...(b.aka||'').split(',')].map(key).filter(Boolean);
+function merge(){D={...base,venues:base.venues.map(v=>({...v})),shared:base.shared.filter(m=>m[4]!==3||state(shrT(m))==='ok'),bands:base.bands.map(b=>({...b,v:[...b.v]})),bills:[...base.bills]};
+  const find=n=>D.bands.findIndex(b=>names(b).includes(canon(n)));
+  for(const p of posters){const ids=[];for(const n of p.bands){let i=find(n);if(i<0){i=D.bands.length;D.bands.push({n,a:p.year,b:p.year+.99,g:null,s:'',q:1,v:[],t:[],post:1})}ids.push(i)}
+    p.ids=[...new Set(ids)];p.v=D.venues.findIndex(v=>key(v.n)===key(p.room||''));
+    for(const i of p.ids){const b=D.bands[i];if(b.post){b.a=Math.min(b.a,p.year);b.b=Math.max(b.b,p.year+.99)}if(p.v>=0&&!b.v.includes(p.v))b.v.push(p.v)}
+    p.ids.forEach((x,k)=>p.ids.slice(k+1).forEach(y=>D.bills.push([Math.min(x,y),Math.max(x,y),p.year,p.year+1,'On a poster'+(p.room?' for '+p.room:'')+', '+p.year+'.'])))}
+  mergePosts();applyRulings();for(const i in merges){const m=merges[i],j=m.to?find(m.to):-1;if(j>=0)D.bands[j].aka=[D.bands[j].aka,m.from].filter(Boolean).join(', ')}
+  D.bands.forEach((b,i)=>{if(b.x!=null)return;const near=[...posters.filter(p=>p.ids.includes(i)).flatMap(p=>p.ids),...(b.nb||[])].map(j=>D.bands[j]).filter(o=>o.x!=null);const m=k=>near.length?near.reduce((s,o)=>s+o[k],0)/near.length:0;b.x=m('x')+Math.cos(i*2.4)*32;b.y=m('y')+Math.sin(i*2.4)*32})}
+function build(){
+  G=new graphology.MultiGraph();
+  const el=$('graph'),q=Math.max(.6,Math.min(1.7,el.clientHeight*.86/el.clientWidth));
+  D.bands.forEach((b,i)=>G.addNode(i,{x:b.x/Math.sqrt(q),y:b.y*Math.sqrt(q),size:big?3:7,label:b.n}));
+  links=[];const m=new Map();
+  // Bands that shared members. Only the bands are recorded, never who the people were
+  D.shared.forEach(([i,j,a,n,k])=>{if(i===j)return;const x=Math.min(i,j)+'-'+Math.max(i,j),e=m.get(x)||{i,j,k:'s',a:1e9,n:0,weak:1,ks:[]};if(![2,4].includes(k))e.weak=0;e.a=Math.min(e.a,a);e.n+=n;e.ks.push(k);m.set(x,e)});
+  links=[...m.values(),...Object.values(D.bills.reduce((o,[i,j,a,b,w])=>{const k=i+'-'+j,e=o[k]||(o[k]={i,j,k:'b',a,b,n:0,w:[]});e.a=Math.min(e.a,a);e.b=Math.max(e.b,b);e.n++;e.w.push(w);return o},{}))];
+  weigh();links.forEach((e,i)=>G.addEdgeWithKey('e'+i,e.i,e.j,{size:e.k==='s'?1.4+e.n*.7:1.2+Math.min(e.n,6)*.7}));
+}
+let near=null;
+function focus(){near=null;if(!sel)return;near=new Set();if(sel.k==='tag'){wearing(sel.id).b.forEach(i=>near.add(String(i)));if(!near.size)near=null;return}if(sel.p||sel.artist)posters.filter(p=>sel.p?p.id===sel.p:key(p.artist)===key(sel.artist)).forEach(p=>p.ids.forEach(i=>near.add(String(i))));else if(sel.b==null&&sel.v==null)near=null;
+  else if(sel.v!=null)D.bands.forEach((b,i)=>b.v.includes(sel.v)&&near.add(String(i)));
+  else{near.add(String(sel.b));links.forEach((e,i)=>{if((e.i===sel.b||e.j===sel.b)&&linkOn(e)>0){near.add(String(e.i));near.add(String(e.j))}})}}
+const linkOn=e=>{if(!show[e.k]||t<e.a)return 0;if(e.k==='b'){const m=Math.min(life(D.bands[e.i]),life(D.bands[e.j]));return m*(t<=e.b?.6:.36)}const p=D.bands[e.i],q=D.bands[e.j];if(e.weak)return Math.min(life(p),life(q))*.4;return t<=p.b&&t<=q.b?1:Math.min(1,life(p)+.1)*Math.min(1,life(q)+.1)?Math.min(life(p),life(q))*1.5:0};
+function nodeR(n,d){const b=D.bands[n],l=life(b);if(!l)return{...d,hidden:true,label:''};
+  const T=near&&near.has(n)?2:tier[n];if(!T)return{...d,hidden:true,label:''};
+  const off=near&&!near.has(n),me=sel&&sel.b===+n,a=off?l*.18:l;
+  const born=Math.min(1,(t-b.a)/.35);
+  return{...d,color:mix((cols[b.g]||'#777777'),Math.max(.12,T<2?a*.6:a)),size:d.size*(l===1?.55+.45*born:.62)*(me?1.45:1)*(T<2?.5:1),w:W[n],label:off||T<2?'':d.label+(b.from&&!okd.has('post-'+b.from)?' ?':''),lc:mix(ink,l===1?1:.6),pr:me?3:l===1?(near&&!off?2:1):0,forceLabel:!big,zIndex:me?3:l===1?1:0}}
+function edgeR(k,d){const e=links[+k.slice(1)],hot=near&&near.has(String(e.i))&&near.has(String(e.j)),lo=hot?2:Math.min(tier[e.i]||0,tier[e.j]||0),a=linkOn(e)*(lo<2?.3:1);if(!a||!lo)return{...d,hidden:true};
+  const hit=!near||(sel.b!=null?e.i===sel.b||e.j===sel.b:near.has(String(e.i))&&near.has(String(e.j)));
+  return{...d,color:mix(e.k==='s'?MEMBER:BILL,(e.k==='b'?Math.min(1,a*1.7):a)*(hit?(near?1:.7):.08)),zIndex:hit?1:0}}
+function hover(ctx,d,st){if(!d.label||(sel&&sel.tip))return;const z=st.labelSize+3;ctx.font=`${z}px ${st.labelFont}`;const w=ctx.measureText(d.label).width;ctx.fillStyle=bg;ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.beginPath();ctx.rect(d.x+d.size+2,d.y-z*.75,w+10,z*1.45);ctx.fill();ctx.stroke();ctx.fillStyle=ink;ctx.fillText(d.label,d.x+d.size+7,d.y+z*.32)}
+// Labels: live bands first, and only where there is room
+let queue=[];const queueLabel=(ctx,d)=>{if(d.label)queue.push(d)};
+function drawLabels(){const c=S.getCanvases().labels.getContext('2d'),W=$('graph').clientWidth,box=[];queue.sort((a,b)=>(b.pr||0)-(a.pr||0)||(b.w||0)-(a.w||0));
+  for(const d of queue){const z=d.pr>2?14:12;c.font=(d.pr>2?'bold ':'')+z+'px Verdana,Vera,sans-serif';const w=c.measureText(d.label).width;let x=d.x+d.size+4;let y=d.y;if(x+w>W-4){x=d.x-d.size-4-w;if(x<2&&d.pr>1){x=Math.max(4,Math.min(W-4-w,d.x-w/2));y=d.y+d.size+z*.8}}
+    if(x<2||box.some(b=>x<b[2]&&x+w>b[0]&&y-z*.5<b[3]&&y+z*.5>b[1]))continue;box.push([x,y-z*.5,x+w,y+z*.5]);
+    c.lineWidth=4;c.strokeStyle=bg;c.lineJoin='round';c.strokeText(d.label,x,y+z*.32);c.fillStyle=d.lc;c.fillText(d.label,x,y+z*.32)}queue=[]}
+function mount(){
+  if(S)S.kill();
+  S=new Sigma(G,$('graph'),{nodeReducer:nodeR,edgeReducer:edgeR,zIndex:true,labelFont:'Verdana,Vera,sans-serif',labelSize:12,defaultDrawNodeLabel:queueLabel,labelRenderedSizeThreshold:big?5:2,labelDensity:big?.5:1.1,labelGridCellSize:big?120:78,stagePadding:innerWidth<700?34:60,defaultDrawNodeHover:hover,minCameraRatio:.05,maxCameraRatio:2.5,allowInvalidContainer:true});
+  S.on('beforeRender',()=>{queue=[]});S.on('afterRender',()=>{drawLabels();placeTip()});
+  let step=0;S.getCamera().on('updated',c=>{const q=Math.round(Math.log2(c.ratio)*3);if(q!==step){step=q;soon()}});
+  S.on('clickNode',e=>{sel&&!sel.tip?pick({b:+e.node}):tip(+e.node)});S.on('clickStage',()=>pick(null));
+  window.scene={S,get t(){return t}};
+}
+function paint(){
+  focus();layers();S&&S.refresh();
+  const on=D.bands.filter(b=>life(b)===1).length;$('year').textContent=yr(t);$('count').innerHTML=on.toLocaleString()+' bands playing'+(hiddenNames?'<br>Zoom in to find '+hiddenNames.toLocaleString()+' more':'');
+  $('now').style.left=pc(t);$('strip').setAttribute('aria-valuenow',yr(t));$('strip').setAttribute('aria-valuetext',yr(t)+', '+on+' bands playing');
+  document.querySelectorAll('.v b').forEach(e=>{const v=D.venues[e.dataset.v];e.className=(sel&&sel.v==e.dataset.v?'sel ':'')+(t>=v.a&&t<=v.b?'on':'')});
+}
+const pc=y=>(y-D.from)/(D.to-D.from)*100+'%';
+let due=0;const soon=()=>{if(!due)due=requestAnimationFrame(()=>{due=0;paint()})};
+function go(y){t=Math.max(D.from,Math.min(D.to-.01,y));soon()}
+const wide=v=>(Math.min(v.b,D.to)-v.a)/(D.to-D.from)>.3;
+function strip(){
+  // Pack venues into as few rows as fit
+  const rows=[];D.venues.forEach((v,i)=>{let r=D.venues.length>6&&rows.find(r=>r[r.length-1].b<v.a-.05&&(r[r.length-1].next===r[r.length-1].i+0||true));if(!r)rows.push(r=[]);r.push({...v,i})});
+  $('strip').innerHTML=rows.map(r=>'<div class="v">'+r.map(v=>`<b data-v="${v.i}" style="left:${pc(v.a)};width:${(Math.min(v.b,D.to)-v.a)/(D.to-D.from)*100-.4}%;${wide(v)?"overflow:hidden;text-overflow:ellipsis":""}">${wide(v)?esc(v.n):`<span class="${v.a>(D.from+D.to)/2+3?"l":"r"}">${esc(v.n)}</span>`}</b>`).join('')+'</div>').join('')+'<div id="axis">'+[1992,1996,2000,2004,2008,2012].map(y=>`<span style="left:${y===1992?'16px':pc(y)}">${y}</span>`).join('')+''+[...new Set(posters.map(p=>p.year))].filter(y=>y>=D.from&&y<D.to).map(y=>`<u style="left:${pc(y+.5)}"></u>`).join('')+'</div><div id="now"></div>';
+}
+const chip=i=>i<0||!D.bands[i]?'':`<button class="b" data-b="${i}" style="--c:${(cols[D.bands[i].g]||'#777777')}">${esc(D.bands[i].n)}</button>`;
+function pick(s,jump){
+  sel=s;$('tip').hidden=true;const el=$('sheet');const mainEl=document.querySelector('main');mainEl.classList.toggle('open',!!s);mainEl.classList.toggle('tall',!!(s&&(s.wall||s.add||(s.k&&s.k!=='tag'))));if(!s){el.hidden=true;S.resize();S.getCamera().animatedReset({duration:250});soon();return}
+  if(jump&&s.k==='tag'){const l=wearing(s.id).b.map(i=>D.bands[i]);if(l.length&&!l.some(b=>life(b)===1))t=Math.min(D.to-.01,Math.min(...l.map(b=>b.a))+.5)}
+  if(jump){const o=s.b!=null?D.bands[s.b]:s.v!=null?D.venues[s.v]:null;if(o&&(t<o.a||t>o.b))t=Math.min(o.b-.05,o.a+Math.min(1,(o.b-o.a)/2))}
+  if(GATED(s)&&ready&&store){if(strikes(meId)>2)return pick({k:'who',id:meId});if(!signed())return pick({k:'code',next:s})}
+  let h='<button id="x" aria-label="Close">×</button>';
+  if(s.p&&!posters.some(p=>p.id===s.p))return pick({wall:1});
+  if(s.k)h+=PAGES[s.k](s);else if(s.wall)h+=wallHTML();else if(s.add)h+=addHTML();else if(s.p)h+=posterHTML(posters.find(p=>p.id===s.p));else if(s.artist)h+=artistHTML(s.artist);
+  else if(s.b!=null){const b=D.bands[s.b];
+    const link=(u,x)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x)}</a>`,site=u=>new URL(u).hostname.replace(/^(www|en)\./i,'');
+    const mem=links.filter(e=>e.k==='s'&&(e.i===s.b||e.j===s.b)),bl=links.filter(e=>e.k==='b'&&(e.i===s.b||e.j===s.b));
+    h+=`<h2>${esc(b.n)}</h2><p>${b.h?'From '+esc(b.h):b.g==null?'Sound not sorted yet':''}${b.aka?'<br><small>Also: '+esc(b.aka)+'</small>':''}<br>${b.s?(b.q?'About ':'')+span(b)+(b.q?' <small>(dates not confirmed)</small>':''):b.post?'<small>Seen on posters, '+span(b)+'</small>':b.from?'About '+span(b)+' <small>(dates not confirmed)</small>':'<small>Early 2000s, from first-hand memory</small>'}</p>${tagBar(bandOn(b),b.g)}${b.stub?'<p><em>Proposed band. Only the name is known so far.</em></p>':''}${rememberBar(bandOn(b))}${followBar(bandOn(b))}${joinedHTML(b)}${sidesHTML(bandOn(b))}<h3>Shared members with</h3>`+
+    (mem.length?'<ul>'+mem.map(e=>{const o=e.i===s.b?e.j:e.i,first=e.ks.every(k=>k===3);return`<li>${chip(o)}${e.weak?` <small>(${e.ks.includes(4)?'needs a vouch':'not confirmed'})</small>`:''}${first?'<br>'+vouchBar(shrT([e.i,e.j]),''):''}</li>`}).join('')+'</ul>':'<p><small>Nobody has linked this band yet. Were you there?</small></p>')+
+    `<p><button class="go" data-k="band" data-name="${esc(b.n)}" data-from="${yr(b.a)}" data-to="${b.b>=D.now?'':yr(b.b)}">Add what you know</button><button class="go" data-k="memory" data-name="${esc(b.n)}">Add a memory</button>${differBtn(bandOn(b))}${mine2(b)&&myLv()>1?`<button class="go" data-same="${s.b}">Same as another band?</button>`:''}</p>`+
+    (l=>l.length?'<h3>Memories</h3><ul>'+l.map(p=>memoryItem(p)).join('')+'</ul>':'')(posts.filter(p=>p.type==='memory'&&p.about==='band'&&names(b).includes(canon(p.name))))+
+    (b.posts?'<h3>Added by contributors</h3><ul>'+b.posts.map(i=>bandItem(posts.find(p=>p.id===i))).join('')+'</ul>':'')+
+    (bl.length?'<h3>Shared bills and records</h3><ul>'+bl.map(e=>`<li>${chip(e.i===s.b?e.j:e.i)}<br><small>${[...new Set(e.w)].map(esc).join('<br>')}</small></li>`).join('')+'</ul>':'')+
+    gridFor('Posters',posters.filter(p=>p.ids.includes(s.b)))+
+    (b.v.length?'<h3>Rooms</h3>'+b.v.map(v=>`<button class="b" data-v="${v}">${esc(D.venues[v].n)}</button>`).join(''):'')+
+    `<h3>Top 8</h3><p><small>Not picked yet. Only the band can choose.</small></p><h3>Source</h3><p class="src" style="border:0">${sourceOf(b)}${b.s?` <small>Checked ${D.checked}</small>`:''}</p>`;
+  }else{const v=D.venues[s.v],bs=D.bands.map((b,i)=>i).filter(i=>D.bands[i].v.includes(s.v)),pre=D.venues.findIndex(x=>x.next===s.v);
+    h+=`<h2>${esc(v.n)}</h2><p>${esc(v.k)}, ${esc(v.h)}<br>${v.q?'About ':''}${span(v)}${v.q?' <small>(opening year not confirmed)</small>':''}</p>${tagBar('room-'+tid(v.n))}${rememberBar(roomOn(v),1)}${followBar(roomOn(v))}${sidesHTML(roomOn(v))}`+(pre>=0?`<p><small>Before this</small> <button class="b" data-v="${pre}">${esc(D.venues[pre].n)}</button></p>`:'')+(v.next!=null?`<p><small>Then became</small> <button class="b" data-v="${v.next}">${esc(D.venues[v.next].n)}</button></p>`:'')+`<h3>Bands linked to this room</h3>${bs.length?bs.slice(0,60).map(chip).join(''):'<p><small>None recorded yet. Who did you see here?</small></p>'}<p><button class="go" data-k="memory" data-name="${esc(v.n)}">Add a memory</button>${differBtn(roomOn(v))}</p>${(l=>l.length?'<h3>Memories</h3><ul>'+l.map(p=>memoryItem(p)).join('')+'</ul>':'')(posts.filter(p=>p.type==='memory'&&p.about==='room'&&key(p.name)===key(v.n)))}${gridFor('Posters',posters.filter(p=>p.v===s.v))}<h3>Sources</h3><p><a href="${esc(v.s)}" target="_blank" rel="noopener">${esc(new URL(v.s).hostname.replace(/^www\./,''))}</a> <small>checked ${D.checked}</small></p>`}
+  el.innerHTML=h;el.hidden=false;el.scrollTop=0;S.resize();paint();frame();if(s.k==='who'&&accts[s.id])drawBox(plain?{...accts[s.id],css:''}:accts[s.id]);if(s.k==='edit')preview();if(FORM(s))drawPk();ack='';
+}
+// Where a fact came from: a published page, a show poster, or a guest whose word still needs a vouch
+const HOST={'wikipedia.org':'Wikipedia','wikipedia.com':'Wikipedia','last.fm':'Last.fm','wikiwand.com':'Wikipedia, by Wikiwand','thetyee.ca':'The Tyee','scoutmagazine.ca':'Scout Magazine','citr.ca':'CiTR','straight.com':'The Georgia Straight','bandcamp.com':'Bandcamp','vancouverisawesome.com':'Vancouver Is Awesome'};
+const outlet=u=>{const h=new URL(u).hostname.toLowerCase(),k=Object.keys(HOST).find(k=>h===k||h.endsWith('.'+k));return k?HOST[k]:h.replace(/^www\./,'')};
+const sourceOf=b=>(b.fixed?`Years changed by people who were there. <button class="more" data-hist="${esc(bandOn(b))}">See why</button><br>`:'')+(b.s?`<i></i>From <a href="${esc(b.s)}" target="_blank" rel="noopener">${esc(outlet(b.s))}</a>${b.q?'. Dates not confirmed.':''}`:b.post?`<i class="poster"></i>Seen on a <button class="more" data-p="${esc((posters.find(p=>p.ids.some(i=>D.bands[i]===b))||{}).id||'')}">show poster</button>`:b.from&&posts.some(p=>p.id===b.from)?(p=>`From ${whoLink(p.by)}<br>`+vouchBar('post-'+p.id,p.by))(posts.find(p=>p.id===b.from)):'From memory<br>'+vouchBar('base-'+slug(b.n),''));
+function tip(i){sel={b:i,tip:1};const b=D.bands[i],n=new Set(links.filter(e=>e.k==='s'&&(e.i===i||e.j===i)).flatMap(e=>[e.i,e.j])).size;
+  $('tip').innerHTML=`<button class="cls" data-t="x" aria-label="Close">×</button><strong>${esc(b.n)}</strong><p>${b.s||b.post||b.from?(b.q?'About ':'')+span(b):'Early 2000s'}${n>1?', shares members with '+(n-1)+(n===2?' band':' bands'):''}</p><p class="src">${sourceOf(b)}</p><button class="more" data-t="more">Open band page</button>`;
+  $('tip').hidden=false;soon()}
+function placeTip(){const el=$('tip');if(!sel||!sel.tip){el.hidden=true;return}const b=D.bands[sel.b],o=life(b)>0;el.hidden=!o;if(!o)return;
+  const p=S.framedGraphToViewport(S.getNodeDisplayData(String(sel.b))),W=$('graph').clientWidth,H=$('graph').clientHeight,w=el.offsetWidth,h=el.offsetHeight;
+  el.style.left=Math.max(6,Math.min(W-w-8,p.x-w/2))+'px';el.style.top=(p.y+18+h<H-6?p.y+18:Math.max(6,p.y-h-18))+'px'}
+$('tip').onclick=e=>{const t=e.target.closest('button');if(!t||contrib(t))return;if(t.dataset.t==='x')pick(null);else if(t.dataset.p)pick({p:t.dataset.p});else pick({b:sel.b})};
+// Bring the picked band and its neighbours into view
+function frame(){if(!near||!near.size)return;let a=[9,9],b=[-9,-9],n=0;near.forEach(k=>{if(!life(D.bands[k]))return;const d=S.getNodeDisplayData(k);n++;a=[Math.min(a[0],d.x),Math.min(a[1],d.y)];b=[Math.max(b[0],d.x),Math.max(b[1],d.y)]});if(!n)return;
+  S.getCamera().animate({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,ratio:Math.max(.45,Math.min(1.1,Math.max(b[0]-a[0],b[1]-a[1])*1.5))},{duration:250})}
+// Posters: wall, one poster, artist page and the form
+const bn=p=>p.ids.map(i=>D.bands[i].n);
+const src=p=>/^[\w-]+$/.test(p.img||'')?'/_blob/'+p.img:'';
+const alt=p=>'Show poster: '+bn(p).join(', ')+(p.room?' at '+p.room:'')+', '+p.year;
+const thumbs=l=>'<div id="grid">'+l.map(p=>`<button data-p="${esc(p.id)}"><img src="${src(p)}" alt="${esc(alt(p))}" loading="lazy">${esc(bn(p).slice(0,2).join(', '))}${p.ids.length>2?' and more':''}, ${p.year}</button>`).join('')+'</div>';
+const gridFor=(h,l)=>l.length?`<h3>${h}</h3>`+thumbs(l):'';
+const artists=()=>[...new Map(posters.filter(p=>p.artist).map(p=>[key(p.artist),p.artist])).values()].sort();
+function wallHTML(){const y=yr(t),l=[...posters].sort((a,b)=>Math.abs(a.year-y)-Math.abs(b.year-y)||a.year-b.year);
+  return`<h2>Show posters</h2><p>Every poster shows who shared a bill, where and when. ${posters.length?'Closest to '+y+' first.':''}</p>`+(files&&store?'<button class="go" data-act="add">Add a poster</button>':'<p><small>'+(store===false?'Posters cannot be added from this view.':'Getting ready to add posters…')+'</small></p>')+
+  (posters.length?thumbs(l)+(artists().length?'<h3>Poster artists</h3><p>'+artists().map(a=>`<button class="b" data-artist="${esc(a)}">${esc(a)}</button>`).join('')+'</p>':''):'<h3>Nothing on the wall yet</h3><p>Got a shoebox of these? Take a photo of one and list the bands on it. The links between them draw themselves.</p>')}
+function posterHTML(p){return`<h2>${esc(bn(p)[0])}${p.ids.length>1?' + '+(p.ids.length-1)+' more':''}</h2><p>${esc(p.when||p.year)}${p.room?', '+(p.v>=0?`<button class="b" data-v="${p.v}">${esc(p.room)}</button>`:esc(p.room)):''}</p><a href="${src(p)}" target="_blank" rel="noopener"><img src="${src(p)}" alt="${esc(alt(p))}"></a>
+  <h3>Poster by</h3><p>${p.artist?`<button class="b" data-artist="${esc(p.artist)}">${esc(p.artist)}</button>`:'Unknown artist. Do you know who made this?'}</p><h3>On the bill</h3>${p.ids.map(chip).join('')}${p.story?`<h3>The story</h3><p>${esc(p.story)}${humanTag(p)}</p>`:''}${p.by?'<p><small>Added by</small> '+whoLink(p.by)+'</p>':''}${tagBar('poster-'+p.id)}<p>${flagBtn('poster-'+p.id,p.by)}</p>
+  <p><button class="go" data-act="wall">All posters</button>${files&&store&&(!p.by||p.by===meId||myLv()>1)?'<button class="go" data-act="edit">Edit</button><button class="go" data-act="del">Remove</button>':''}</p>`}
+function artistHTML(a){const l=posters.filter(p=>key(p.artist)===key(a)).sort((x,y)=>x.year-y.year),n={};l.forEach(p=>p.ids.forEach(i=>n[i]=(n[i]||0)+1));const ys=l.map(p=>p.year);
+  return`<h2>${esc(a)}</h2><p>Poster artist, ${ys.length?(Math.min(...ys)===Math.max(...ys)?ys[0]:Math.min(...ys)+' to '+Math.max(...ys)):''}</p>${gridFor('Posters',l)}<h3>Bands they drew for</h3>${Object.keys(n).sort((x,y)=>n[y]-n[x]).map(i=>chip(+i)).join('')}`}
+function addHTML(){const d=draft||{},v=k=>esc(d[k]||'');return`<div class="form"><h2>${d.id?'Edit poster':'Add a poster'}</h2>
+  <label>Photo or scan${d.img?' <small>(leave empty to keep the current one)</small>':''}<input id="f-img" type="file" accept="image/*"></label>
+  <label>Bands on the bill</label>${picker('bands',(d.bands||'').split('\n').filter(Boolean),20,'Start typing a band')}
+  <label>Year <small>a good guess is fine</small><input id="f-year" inputmode="numeric" maxlength="4" value="${v('year')||yr(t)}"></label>
+  <label>Date as printed <small>optional</small><input id="f-when" value="${v('when')}" placeholder="Friday, June 4"></label>
+  <label>Room <small>for a house show, just the neighbourhood</small><input id="f-room" list="rooms" value="${v('room')}"></label><datalist id="rooms">${D.venues.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>
+  <label>Who made the poster? <small>name or alias</small><input id="f-artist" list="arts" value="${v('artist')}"></label><datalist id="arts">${artists().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  <label>Any story? <small>optional</small><textarea id="f-story" rows="3" maxlength="600" data-words="${TIGHT}">${v('story')}</textarea>${count('story',TIGHT,d.story||'')}</label>${humanBox(d.human)}
+  <p><small>Cover phone numbers and home addresses before taking the photo.</small></p><p id="err" role="alert"></p><button class="go" data-act="save">Save poster</button></div>`}
+const val=k=>$('f-'+k)?$('f-'+k).value.trim():'';
+const keep=()=>{if(sel&&sel.add&&$('f-bands'))draft={...(draft||{}),bands:val('bands'),year:val('year'),when:val('when'),room:val('room'),artist:val('artist'),story:val('story'),human:humanOn()}};
+// Redrawing the photo shrinks it and drops hidden data such as where it was taken
+async function shrink(f){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise((y,n)=>c.toBlob(b=>b?y(b):n(new Error('empty')),'image/jpeg',.85))}finally{URL.revokeObjectURL(u)}}
+async function save(btn){try{unsure()}catch(e){$('err').textContent=e.message;return}keep();const f=$('f-img').files[0],bands=[...new Map(val('bands').split(/[\n,]/).map(x=>x.trim()).filter(Boolean).map(x=>[key(x),x])).values()].slice(0,20),year=+val('year'),err=m=>{$('err').textContent=m};
+  if(!f&&!(draft&&draft.img))return err('Choose a photo of the poster.');if(!bands.length)return err('List at least one band.');if(!(year>=1950&&year<=2100))return err('Enter a four-digit year.');
+  try{tight()}catch(e){return err(e.message)}
+  btn.disabled=true;btn.textContent='Saving…';err('');
+  try{let img=draft&&draft.img;if(f){let b;try{b=await shrink(f)}catch{throw new Error('That photo could not be read. Try a JPEG or PNG.')}img=(await files.upload(b)).id}
+    const id=(draft&&draft.id)||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const by=(draft&&draft.by)||await me();if(!signed()||strikes(meId)>2)throw new Error('This account cannot add posters.');await store.doc('posters/'+id).set({by,bands,year,when:val('when').slice(0,80),room:val('room').slice(0,80),artist:val('artist').slice(0,80),story:val('story').slice(0,1000),human:humanOn()&&!!val('story'),img,savedAt:Date.now()});
+    draft=null;const q={id,by,bands,year,when:val('when'),room:val('room'),artist:val('artist'),story:val('story'),img,human:humanOn()&&!!val('story'),at:Date.now()};rawPosters=[...rawPosters.filter(p=>p.id!==id),q];t=Math.max(D.from,Math.min(D.to-.01,year+.5));sel=null;remerge();pick({p:id});
+  }catch(e){console.warn(e);if($('err'))err(e.message||'It did not save. Try again.');btn.disabled=false;btn.textContent='Save poster'}}
+async function remove(id){const p=posters.find(p=>p.id===id);try{await store.doc('posters/'+id).delete();rawPosters=rawPosters.filter(x=>x.id!==id);sel=null;remerge();pick({wall:1});if(p&&files)files.delete(p.img).catch(()=>{})}catch(e){console.warn(e);$('msg').textContent='It could not be removed. Try again.'}}
+function remerge(){if(big)return;posters=rawPosters.filter(p=>state('poster-'+p.id)==='ok');const was=sel&&sel.b!=null?D.bands[sel.b].n:null,wt=sel&&sel.tip;near=null;merge();strip();build();S.setGraph(G);if(was){const i=D.bands.findIndex(b=>b.n===was);sel=i<0?null:{b:i,...(wt?{tip:1}:{})}}paint()}
+async function connect(){const c=window.claude;if(!c||!c.use){store=false;return}
+  const [d,a]=await Promise.all([c.use('db').catch(()=>null),c.use('assets').catch(()=>null)]);store=d||false;files=a;
+  if(sel&&(sel.wall||sel.k))pick(sel);if(!d)return;listen(d);
+  d.collection('posters').onSnapshot(s=>{const n=s.docs.map(x=>{const v=x.data();return{id:x.id,by:String(v.by||''),bands:(Array.isArray(v.bands)?v.bands:[]).map(String),year:+v.year||2004,when:String(v.when||''),room:String(v.room||''),artist:String(v.artist||''),story:String(v.story||''),img:String(v.img||''),human:v.human===true,at:+v.savedAt||0}}).filter(p=>p.bands.length);
+    if(JSON.stringify(n)===JSON.stringify(rawPosters.map(({ids,v,...p})=>p)))return;rawPosters=n;remerge();if(sel&&sel.wall)pick({wall:1})},e=>console.warn(e))}
+$('wall').onclick=()=>pick({wall:1});
+$('sheet').onclick=e=>{const b=e.target.closest('button');if(!b||contrib(b))return;const d=b.dataset;if(b.id==='x')pick(null);
+  else if(d.p){const p=posters.find(p=>p.id===d.p);t=p.year+.5;pick({p:p.id})}else if(d.artist)pick({artist:d.artist});else if(d.act==='wall')pick({wall:1});else if(d.act==='add'){draft=null;pick({add:1})}
+  else if(d.act==='edit'){const p=posters.find(p=>p.id===sel.p);draft={id:p.id,by:p.by,bands:p.bands.join('\n'),year:p.year,when:p.when,room:p.room,artist:p.artist,img:p.img,story:p.story,human:p.human};pick({add:1})}
+  else if(d.act==='del'){if(b.dataset.sure)remove(sel.p);else{b.dataset.sure=1;b.textContent='Tap again to remove'}}else if(d.act==='save')save(b);else if(b.type==='button'&&d.act)return;else pick(b.dataset.b!=null?{b:+b.dataset.b}:{v:+b.dataset.v},true)};
+// ---- Tags: anyone can use them, people with cred can make them. One application is a claim; two people, or one with cred, settle it
+let madeTags={},tagged=[];
+const tid=n=>key(n).replace(/[^a-z0-9]/g,c=>'u'+c.codePointAt(0).toString(16)).slice(0,60),TAGMAX=8;
+const FIRST=[['human','Written by a person, with no AI help'],['all ages','Kids could get in'],['house show','Somebody lived there'],['first show','Everyone starts somewhere'],['last show','Nobody knew it yet, or everybody did'],['one show wonder','Played once. Counts.'],['cassette only','Dubbed at home'],['bring earplugs','You were warned'],['matching outfits','Commitment']];
+const allTags=()=>{const o={};FIRST.forEach(([n,d])=>o[tid(n)]={n,d});if(D)D.sounds.forEach((n,g)=>o[tid(n)]={n:n.toLowerCase(),d:'A sound',g});for(const i in madeTags)if(!o[i]&&state('tag-'+i)==='ok')o[i]={n:madeTags[i].name,d:madeTags[i].about,by:madeTags[i].by};return o};
+const tagChip=(i,q='')=>{const x=allTags()[i];return x?`<button class="tag" data-tag="${esc(i)}">${esc(x.n)}${q}</button>`:''};
+const bandOn=b=>'band-'+tid(b.n).slice(0,80);
+// Tags on one thing: [tag, settled?]
+function tagsOn(on,g){const o=new Map(),all=allTags();if(g!=null)for(const i in all)if(all[i].g===g)o.set(i,true);
+  tagged.filter(x=>x.on===on&&all[x.tag]).forEach(x=>o.set(x.tag,o.get(x.tag)||(lv[x.by]||0)>0||tagged.filter(y=>y.on===on&&y.tag===x.tag).length>1));return[...o]}
+const tagBar=(on,g)=>`<div class="tags">${tagsOn(on,g).map(([i,ok])=>tagChip(i,ok?'':' ?')).join('')}${ready&&store&&!isOut(meId)?`<button class="more" data-tagit="${esc(on)}" data-g="${g??''}">+ tag</button>`:''}</div>`;
+const HUMAN=()=>tagChip('human'),humanTag=x=>x&&x.human?' '+HUMAN():'';
+const humanBox=on=>`<label class="tick"><input type="checkbox" id="f-human" ${on?'checked':''}> I wrote this myself, no AI. Tag it <span class="tag">human</span></label>`,humanOn=()=>!!($('f-human')&&$('f-human').checked);
+const wearing=i=>({b:D.bands.map((b,j)=>j).filter(j=>tagsOn(bandOn(D.bands[j]),D.bands[j].g).some(q=>q[0]===i)),v:D.venues.map((v,j)=>j).filter(j=>tagsOn('room-'+tid(D.venues[j].n)).some(q=>q[0]===i)),m:posts.filter(p=>canSee(p)&&(i==='human'?p.human:tagsOn('post-'+p.id).some(q=>q[0]===i))),p:posters.filter(p=>i==='human'?p.human:tagsOn('poster-'+p.id).some(q=>q[0]===i)),who:i==='human'?Object.keys(accts).filter(a=>accts[a].human&&accts[a].blurb&&!isOut(a)&&state('acct-'+a)==='ok'):[]});
+const myTags=()=>Object.keys(madeTags).filter(i=>madeTags[i].by===meId);
+const usedTags=()=>{const u=new Set(tagged.map(x=>x.tag));return Object.entries(allTags()).sort((a,b)=>(b[1].by?1:0)-(a[1].by?1:0)||a[1].n.localeCompare(b[1].n))};
+async function toggleTag(b){const on=sel.on,i=b.dataset.put;b.disabled=true;try{inOrOut();await me();const id=i+'__'+on+'__'+meId,all=tagged.filter(x=>x.on===on&&x.tag===i);
+  if(all.some(x=>x.by===meId))await drop('tagged',id);
+  else if(all.length&&myLv()>1&&b.dataset.off){for(const x of all)await drop('tagged',x.id)}
+  else{if(!all.length&&tagsOn(on,sel.g).length>=TAGMAX)throw new Error('Eight tags is the limit. Something has to go first.');await put('tagged',id,{tag:i,on,by:meId,at:Date.now()})}}
+  catch(e){console.warn(e);if($('err'))$('err').textContent=e.message;b.disabled=false}}
+// ---- Band lookup: suggest while typing, so one band does not end up on the map twice
+let merges={},ack='';
+const canon=n=>{let k=key(n);for(let i=0;i<5&&merges[tid(k)]&&merges[tid(k)].to;i++)k=key(merges[tid(k)].to);return k};
+const dist=(a,b,m)=>{if(Math.abs(a.length-b.length)>m)return 99;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]};
+const near2=(a,b)=>{const m=Math.min(a.length,b.length);return m>3&&dist(a,b,2)<=(m>7?2:1)};
+// 0 the same name, 1 starts with it, 2 contains it, 3 nearly the same spelling
+function lookup(q,rooms){const k=canon(q);if(!k)return[];const one=ns=>Math.min(...ns.map(n=>n===k?0:n.startsWith(k)?1:k.length>2&&n.includes(k)?2:near2(n,k)?3:9));
+  return[...D.bands.map((b,i)=>({n:b.n,b:i,s:one(names(b))})),...(rooms?D.venues.map((v,i)=>({n:v.n,v:i,s:one([key(v.n)])})):[])].filter(x=>x.s<9).sort((a,b)=>a.s-b.s||(b.b!=null?W[b.b]:0)-(a.b!=null?W[a.b]:0)).slice(0,5)}
+const picker=(id,list,max,ph)=>`<div class="pk" data-pk="${id}" data-max="${max}"><div class="chips"></div><input id="q-${id}" class="pkin" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="${ph}"><div class="sug" hidden></div><textarea id="f-${id}" hidden>${esc(list.join('\n'))}</textarea></div>`;
+const single=(id,v,ph,rooms)=>`<div class="pk" data-one="${id}" ${rooms?'data-rooms="1"':''}><input id="f-${id}" class="pkin" autocomplete="off" autocapitalize="words" maxlength="80" value="${esc(v)}" placeholder="${ph}"><div class="sug" hidden></div><small class="is"></small></div>`;
+function drawPk(){document.querySelectorAll('#sheet .pk').forEach(p=>{if(p.dataset.pk){const l=lines(p.querySelector('textarea').value);p.querySelector('.chips').innerHTML=l.map(n=>{const i=findBand(n);return`<span class="pick">${esc(i<0?n:D.bands[i].n)}${i<0?' <small>new ?</small>':''}<button type="button" data-delb="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`}).join('');p.querySelector('.pkin').hidden=l.length>=+p.dataset.max}else says(p)})}
+const says=p=>{const v=p.querySelector('.pkin').value.trim(),x=lookup(v,p.dataset.rooms)[0];p.querySelector('.is').textContent=!key(v)?'':x&&x.s===0?(p.dataset.rooms||p.dataset.one==='to'?'On the map':'Already on the map. What you add goes on its page.'):p.dataset.rooms?'Not on the map yet':'New to the map'};
+function suggest(p){const q=p.querySelector('.pkin').value.trim(),s=p.querySelector('.sug'),l=lookup(q,p.dataset.rooms),same=l[0]&&l[0].s===0,many=!!p.dataset.pk;if(!many)says(p);
+  if(!key(q)||(!many&&same&&l.length===1)){s.hidden=true;return}
+  s.innerHTML=l.map(x=>`<button type="button" data-addb="${esc(x.n)}">${esc(x.n)}${x.b!=null&&x.s?` <small>${yr(D.bands[x.b].a)}${x.s===3?', did you mean this?':''}</small>`:''}</button>`).join('')+(many&&!same?`<button type="button" class="new" data-addb="${esc(q)}">+ New band: ${esc(q)}</button>`:'');s.hidden=!s.innerHTML}
+function choose(p,n){const i=p.querySelector('.pkin'),s=p.querySelector('.sug');s.hidden=true;if(p.dataset.pk){const t=p.querySelector('textarea'),b=findBand(n),v=b<0?n:D.bands[b].n;t.value=lines(t.value+'\n'+v).slice(0,+p.dataset.max).join('\n');i.value='';drawPk();i.focus();preview()}else{i.value=n;says(p)}}
+// Words still sitting in a lookup box, or a new name that looks like a known one, need a decision first
+function unsure(){for(const p of document.querySelectorAll('#sheet .pk[data-pk]')){const i=p.querySelector('.pkin'),q=i.value.trim();if(!key(q))continue;const l=lookup(q);if((l[0]&&l[0].s===0)||!l.length)choose(p,l.length?l[0].n:q);else{suggest(p);throw new Error('Pick a band from the list for "'+q+'", or tap New band.')}}}
+const similar=(n,skip)=>{const k=key(n);return D.bands.findIndex((b,i)=>i!==skip&&names(b).some(m=>m!==k&&near2(m,k)))};
+const mine2=b=>!!(b.from||b.post);
+const doubles=()=>D.bands.map((b,i)=>[i,mine2(b)&&!merges[tid(b.n)]?similar(b.n,i):-1]).filter(x=>x[1]>=0);
+const resolveOn=on=>{for(let i=0;i<5;i++){const m=on.startsWith('band-')&&merges[on.slice(5)];if(!m||!m.to)break;on='band-'+tid(m.to).slice(0,80)}return on};
+function rejoin(){for(const l of[tagged,disputes,follows])l.forEach(x=>{x.on0??=x.on;x.on=resolveOn(x.on0)});vouches.forEach(x=>{x.t0??=x.target;x.target=resolveOn(x.t0)})}
+const joinedHTML=b=>{const l=Object.entries(merges).filter(([,m])=>m.to&&canon(m.to)===canon(b.n));return myLv()>1&&l.length?`<p><small>Joined to this band:</small> ${l.map(([i,m])=>esc(m.from)+` <button class="more" data-split="${esc(i)}">Split again</button>`).join(' ')}</p>`:''};
+// ---- Weight: how linked and how remembered a band is. Links, plus people who back it; guests count for a quarter, up to two
+let W=[],order=[],tier=[],hiddenNames=0,ext=[0,1,0,1];
+function weigh(){const nb=D.bands.map(()=>new Set()),pp=D.bands.map(()=>new Set());links.forEach(e=>{nb[e.i].add(e.j);nb[e.j].add(e.i)});
+  if(!big){const at=new Map(D.bands.map((b,i)=>[bandOn(b),i])),add=(i,by)=>{if(i>=0&&by&&accts[by]&&!isOut(by))pp[i].add(by)},back=(i,x)=>vouches.forEach(v=>v.target===x&&add(i,v.by));
+    vouches.forEach(v=>{if(at.has(v.target))add(at.get(v.target),v.by)});posts.forEach(p=>{if(state('post-'+p.id)!=='ok'||p.about==='room')return;const i=findBand(p.type==='band'?p.band:p.name);add(i,p.by);back(i,'post-'+p.id)});posters.forEach(p=>p.ids.forEach(i=>add(i,p.by)));base.bands.forEach((b,i)=>{if(!b.s)back(i,'base-'+slug(b.n))})}
+  W=D.bands.map((b,i)=>{let c=0,g=0;pp[i].forEach(a=>(lv[a]||0)>0?c++:g++);return(nb[i].size+c+Math.min(2,g*.25))*(b.m||1)});order=W.map((w,i)=>i).sort((a,b)=>W[b]-W[a]);
+  const top=Math.max(8,W[order[0]]||0),X=D.bands.map(b=>b.x),Y=D.bands.map(b=>b.y);ext=[Math.min(...X),Math.max(...X),Math.min(...Y),Math.max(...Y)];D.bands.forEach((b,i)=>G.setNodeAttribute(i,'size',big?1.8+8*Math.sqrt(W[i]/top):4.2+8*Math.sqrt(W[i]/top)))}
+// Depth: the best-remembered bands carry names first, the rest wait as dots until you zoom in
+function layers(){const el=$('graph'),r=S?S.getCamera().ratio:1,n=Math.max(12,el.clientWidth*el.clientHeight/11000)/Math.min(1,r*r);let k=0,m=0;hiddenNames=0;tier=[];
+  // In a crowded scene the named bands also keep their distance, so every corner of the map gets one
+  const crowd=D.bands.length>300,gap=crowd?Math.sqrt((ext[1]-ext[0])*(ext[3]-ext[2])/n)*.5:0,got=[];
+  for(const i of order){const b=D.bands[i];if(!life(b))continue;const far=!crowd||(m<n&&got.every(o=>Math.hypot(o.x-b.x,o.y-b.y)>gap));if(m<n&&far){tier[i]=2;m++;got.push(b)}else tier[i]=k<n*5?1:0;if(tier[i]<2&&life(D.bands[i])===1)hiddenNames++;k++}}
+const rememberBar=(on,room)=>{const l=vouches.filter(v=>v.target===on),n=new Set(l.map(v=>v.by)).size,me=l.some(v=>v.by===meId);return ready&&store?`<p>${isOut(meId)?'':`<button class="go" data-vouch="${esc(on)}" aria-pressed="${me}">${room?'I was there':'I remember them'}</button>`}<small>${n?people(n)+(room?(n===1?' was':' were')+' there':(n===1?' remembers':' remember')+' them'):''}</small></p>`:''};
+// ---- Other sides: anyone can say "I remember it differently", follow a topic, and see what became of it
+let disputes=[],follows=[],rulings={},fresh=[];
+const PARTS={years:'The years',who:'Who shared members',story:'What happened',else:'Something else'},DONE={changed:'Record changed',both:'Both sides kept',kept:'Left as it was'};
+const roomOn=v=>'room-'+tid(v.n),topicSel=on=>{let i=D.bands.findIndex(b=>bandOn(b)===on);if(i>=0)return{b:i};i=D.venues.findIndex(v=>roomOn(v)===on);return i>=0?{v:i}:null};
+const topicLink=(on,n)=>{const x=topicSel(on);return!x?esc(n||'something'):x.b!=null?chip(x.b):`<button class="b" data-v="${x.v}">${esc(D.venues[x.v].n)}</button>`};
+const topicName=on=>{const x=topicSel(on);return!x?'':x.b!=null?D.bands[x.b].n:D.venues[x.v].n};
+const nowSays=on=>{const x=topicSel(on),o=x&&(x.b!=null?D.bands[x.b]:D.venues[x.v]);return o?span(o):''};
+const settled=d=>(r=>r&&DONE[r.result]?r:null)(rulings[d.id]),dOk=d=>state('disp-'+d.id)==='ok';
+const openSides=on=>disputes.filter(d=>(!on||d.on===on)&&!settled(d)&&state('disp-'+d.id)!=='down');
+const fans=on=>follows.filter(f=>f.on===on),following=on=>fans(on).some(f=>f.by===meId);
+const people=n=>n+(n===1?' person':' people'),ago=at=>{const d=Math.floor((Date.now()-at)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
+// What needs attention: most followed first, but nothing waits more than two weeks behind a popular topic
+const urgent=()=>openSides().filter(dOk).sort((a,b)=>{const o=d=>Date.now()-d.at>14*864e5?1:0;return o(b)-o(a)||fans(b.on).length-fans(a.on).length||a.at-b.at});
+const followBar=on=>{const n=fans(on).length;return ready&&store?`<p class="follow">${isOut(meId)?'':`<button class="more" data-follow="${esc(on)}">${following(on)?'Stop following':'Follow'}</button> `}<small>${n?people(n)+' following':'Nobody following yet'}</small> <button class="more" data-hist="${esc(on)}">History</button></p>`:''};
+const status=d=>{const s=state('disp-'+d.id),r=rulings[d.id];return s==='down'?'Taken down':s==='covered'?'Covered until a curator has looked':settled(d)?DONE[r.result]:r&&r.result==='looking'?'Somebody is looking into it':'Waiting for a curator'};
+const claim=d=>`<strong>${PARTS[d.part]||PARTS.else}</strong>${d.part==='years'&&d.from?': '+d.from+(d.to?' to '+d.to:''):''}<br>${dOk(d)||d.by===meId?'<q>'+esc(d.text)+'</q>'+humanTag(d):'<em>'+COVER[state('disp-'+d.id)]+'</em>'}`;
+function sideItem(d,link){const a=vFor('disp-'+d.id,d.by),o=vFor('orig-'+d.id,''),me1=a.some(v=>v.by===meId),me2=o.some(v=>v.by===meId),r=settled(d),can=ready&&store&&!isOut(meId)&&!r&&dOk(d);
+  return`<li class="side">${link?topicLink(d.on,d.name)+'<br>':''}${claim(d)}<br>${byline(d)} <small>${ago(d.at)}</small>
+  ${can&&d.by!==meId?`<p><button class="go sm" data-weigh="disp-${esc(d.id)}" aria-pressed="${me1}">I remember it this way</button><button class="go sm" data-weigh="orig-${esc(d.id)}" aria-pressed="${me2}">I remember it as written</button></p>`:''}
+  <small>${1+a.length} for this, ${o.length} for how it is written. ${status(d)}.${link?' '+people(fans(d.on).length)+' following.':''}</small>${r&&r.why?`<p><small>Why:</small> <q>${esc(r.why)}</q></p>`:''}
+  ${can&&myLv()>1?(d.by===meId?'<p><small>Somebody else has to settle yours.</small></p>':`<p>${rulings[d.id]?'':`<button class="go sm" data-looking="${esc(d.id)}">I am looking into it</button>`}<button class="go sm" data-settle="${esc(d.id)}">Settle it</button></p>`):''} ${flagBtn('disp-'+d.id,d.by)}</li>`}
+const sidesHTML=on=>{const l=disputes.filter(d=>d.on===on&&state('disp-'+d.id)!=='down'),op=l.filter(d=>!settled(d)),both=l.filter(d=>(settled(d)||{}).result==='both');
+  return(op.length?'<h3>Somebody remembers it differently</h3><ul>'+op.map(d=>sideItem(d)).join('')+'</ul>':'')+(both.length?'<h3>Another side of the story</h3><ul>'+both.map(d=>sideItem(d)).join('')+'</ul>':'')};
+const differBtn=on=>`<button class="go" data-differ="${esc(on)}">I remember it differently</button>`;
+async function join(b,from,to){if(myLv()<2)throw new Error('Only a trusted curator can join bands.');if(b)b.disabled=true;await put('merges',tid(from),{from,to,by:meId,at:Date.now()});sel=null;pick({b:findBand(to)},true)}
+// The history of one topic, put together from what people did
+function events(on){const x=topicSel(on);if(!x)return[];const o=x.b!=null?D.bands[x.b]:D.venues[x.v],e=[],add=(at,by,h)=>e.push({at,by,h}),nm=x.b!=null?names(o):[key(o.n)],hit=n=>nm.includes(x.b!=null?canon(n):key(n));
+  posts.forEach(p=>{const s=state('post-'+p.id);if(p.type==='band'?x.b!=null&&(hit(p.band)||p.with.some(hit)):(p.about==='room')===(x.v!=null)&&hit(p.name)){add(p.at,p.by,p.type==='memory'?'added a memory':hit(p.band)?'added what they know':'linked it to '+esc(p.band));const r=reviews['post-'+p.id];if(s==='down')add(r.at,r.by,(p.type==='memory'?'took down a memory':'took down an addition')+(r.breach?', because it broke the community code':', an honest mistake'))}});
+  if(x.b!=null)for(const i in merges){const m=merges[i];if(m.to&&canon(m.to)===canon(o.n))add(m.at,m.by,'joined '+esc(m.from)+' to this band')}
+  posters.forEach(p=>{if(p.at&&(x.b!=null?p.ids.includes(x.b):p.v===x.v))add(p.at,p.by,`added a <button class="more" data-p="${esc(p.id)}">poster</button>`)});
+  tagged.filter(q=>q.on===on).forEach(q=>add(q.at,q.by,'tagged it '+tagChip(q.tag)));
+  disputes.filter(d=>d.on===on).forEach(d=>{const s=state('disp-'+d.id),r=rulings[d.id];add(d.at,d.by,s==='ok'?'remembers it differently. '+claim(d):'remembers it differently. <em>'+COVER[s]+'</em>');if(r)add(r.at,r.by,DONE[r.result]?`settled it: <strong>${DONE[r.result].toLowerCase()}</strong>.${r.was?' It used to say '+esc(r.was)+'.':''} <q>${esc(r.why)}</q>`:'is looking into it')});
+  return e.sort((a,b)=>b.at-a.at)}
+const evLine=e=>`<li>${whoLink(e.by)}${e.h}<br><small>${new Date(e.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</small></li>`;
+const newsFor=()=>{const a=accts[meId];if(!a)return[];return follows.filter(f=>f.by===meId).flatMap(f=>events(f.on).filter(e=>e.by!==meId&&e.at>Math.max(f.at,a.seen||0)).map(e=>({...e,on:f.on}))).sort((x,y)=>y.at-x.at)};
+const myFlags=()=>flags.filter(f=>f.by===meId).sort((a,b)=>b.at-a.at),flagStatus=f=>{const r=reviews[f.target];return r&&r.at>=f.at?(r.result==='down'?'A curator took it down':'A curator looked and kept it'):'Waiting for a curator'};
+const raisedHTML=()=>{const d=disputes.filter(d=>d.by===meId).sort((a,b)=>b.at-a.at),f=myFlags();return(fresh.length?`<h3>New since you were last here</h3><ul>${fresh.map(e=>`<li>${topicLink(e.on)}<br>${whoLink(e.by)}${e.h}</li>`).join('')}</ul>`:'')+
+  (d.length||f.length?`<h3>What you raised</h3><ul>${d.map(d=>`<li>${topicLink(d.on,d.name)}<br>${claim(d)}<br><strong class="st">${status(d)}</strong>${settled(d)&&rulings[d.id].why?`<br><small>Why:</small> <q>${esc(rulings[d.id].why)}</q>`:''}</li>`).join('')}${f.map(f=>`<li>A flag: ${esc(REASONS[f.reason]||'Other')}<br><strong class="st">${flagStatus(f)}</strong> <small>sent ${ago(f.at)}</small></li>`).join('')}</ul>`:'')+
+  (l=>l.length?`<h3>Following</h3><p>${l.map(f=>topicLink(f.on)).join('')}</p>`:'')(follows.filter(f=>f.by===meId&&topicSel(f.on)))};
+async function follow(on,want){const old=follows.find(f=>f.on===on&&f.by===meId),id=old?old.id:on+'__'+meId,has=!!old;if(has&&!want)await drop('follows',id);else if(!has)await put('follows',id,{on,by:meId,at:Date.now()})}
+// A settled change to the years moves the band on the map
+function applyRulings(){disputes.filter(d=>d.part==='years'&&d.from&&state('disp-'+d.id)==='ok'&&(settled(d)||{}).result==='changed').sort((a,b)=>rulings[a.id].at-rulings[b.id].at).forEach(d=>{const x=topicSel(d.on),o=x&&(x.b!=null?D.bands[x.b]:D.venues[x.v]);if(o){o.a=d.from;if(d.to)o.b=d.to+.99;else o.b=Math.max(o.b,d.from+.99);o.fixed=1;o.q=0}})}
+const topicOfFlag=x=>{const p=x.startsWith('post-')&&posts.find(p=>'post-'+p.id===x);if(!p)return null;const i=about(p);return i<0?null:p.about==='room'?roomOn(D.venues[i]):bandOn(D.bands[i])};
+// ---- Flags: everything is public at once; anyone can flag, a trusted curator decides ----
+const CONFIG={passkey:true,ethereum:'curators'}; // ethereum: 'off', 'curators' or 'everyone'
+let flags=[],reviews={},rawPosters=[];
+// The first three can hurt a real person, so one flag covers the item until it is reviewed
+const REASONS={me:'It is about me and I want it down',private:'It names someone, or shares private details',cruel:'It is cruel or harassing',wrong:'It is not true',fake:'It is an AI artist or a fake memory',spam:'It is spam or a joke',dupe:'It is already on the map'},URGENT=['me','private','cruel'];
+const openFlags=x=>{const r=reviews[x];return flags.filter(f=>f.target===x&&(!r||f.at>r.at))};
+// ok, covered (waiting for review) or down. Once a curator keeps something, later flags queue up without covering it
+const state=x=>{const r=reviews[x];return r&&r.result==='down'?'down':!r&&openFlags(x).some(f=>URGENT.includes(f.reason))?'covered':'ok'};
+const nameOf=id=>!accts[id]?'someone':isOut(id)&&id!==meId?'Removed account':state('acct-'+id)==='ok'||id===meId?accts[id].name:'Name covered';
+const COVER={covered:'Covered until a curator has looked at it',down:'Taken down by a curator'};
+const flagBtn=(x,by)=>{if(!ready||!store||isOut(meId)||(by&&by===meId))return'';const mine=flags.some(f=>f.target===x&&f.by===meId&&openFlags(x).includes(f));return mine?'<small>You flagged this</small>':`<button class="more" data-flag="${esc(x)}">Flag</button>`};
+const flagged=()=>[...new Set(flags.map(f=>f.target))].filter(x=>openFlags(x).length&&state(x)!=='down');
+const takenDown=()=>Object.keys(reviews).filter(x=>reviews[x].result==='down');
+// The community code: signed once per version, before adding anything
+const CODE=5,signed=()=>!!(accts[meId]&&accts[meId].agreed>=CODE);let agreedNow=false;
+const RULES=[['No harassment, no threats, no hate.','No warnings. You are out.'],['Be honest.','Add what you remember, and say when you are guessing. Do not make things up.'],['Real people only.','No AI artists, no fake memories, no invented history. The human tag is only for words you wrote yourself.'],['Bands, not people.','Stick to band names. Do not name the people in them, unless the band is named after someone.'],['Keep private things private.','No home addresses, phone numbers or real names behind an alias. Do not expose a space that could be put at risk.'],['Give credit.','Name the poster artist or photographer if you know, and do not claim work that is not yours.'],['Vouch for what you know.','No trading vouches, and no extra accounts to back yourself up.']];
+// Harassment: out at once. Anything else: 1 warning, 2 back to guest, 3 out. Honest mistakes never count
+const ownerOf=x=>{const id=x.slice(x.indexOf('-')+1);return x.startsWith('acct-')?id:x.startsWith('tag-')?(madeTags[id]||{}).by:x.startsWith('disp-')?(disputes.find(d=>d.id===id)||{}).by:x.startsWith('post-')?(posts.find(p=>p.id===id)||{}).by:x.startsWith('poster-')?(rawPosters.find(p=>p.id===id)||{}).by:null};
+const broke=id=>Object.values(reviews).filter(v=>v.result==='down'&&v.breach&&v.owner===id),harassed=id=>broke(id).some(v=>v.breach==='out'),strikes=id=>harassed(id)?3:broke(id).length,isOut=id=>strikes(id)>2;
+const standing=id=>harassed(id)?'Something you added was harassment, a threat or hate. This account is out.':['','Something you added broke the community code and was taken down. This is a warning.','Two things you added broke the community code. Your account is back to guest and your vouches do not count.','Three things you added broke the community code. This account is out.'][Math.min(3,strikes(id))];
+const codeHTML=()=>`<ol class="code">${RULES.map(([a,b])=>`<li><strong>${a}</strong> ${b}</li>`).join('')}</ol><h3>Sharing</h3><p>The words and facts you add are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, the licence Wikipedia uses. Anyone can reuse them if they give credit and keep them open. Poster art still belongs to whoever made it.</p><h3>If you break it</h3><p><strong>Harassment, threats or hate:</strong> you are out, the first time.</p><p><strong>Anything else:</strong> it comes down. You get one warning, then you are back to guest, then you are out.</p><p>Out means the account can not add, vouch or flag, and its page is gone.</p><p>Getting a year or a name wrong is an honest mistake. It gets corrected and never counts against you.</p>`;
+// What a flag points at, in words, for the reviewer only
+function subject(x){const id=x.slice(x.indexOf('-')+1);
+  if(x.startsWith('post-')){const p=posts.find(p=>p.id===id);if(!p)return null;return p.type==='memory'?`<strong>Memory about ${esc(p.name)}</strong><br><q>${esc(p.text)}</q>${humanTag(p)}<br>${byline(p)}`:`<strong>${esc(p.band)}</strong>, a band<br>${p.note?'<q>'+esc(p.note)+'</q>'+humanTag(p)+'<br>':''}${byline(p)}`}
+  if(x.startsWith('poster-')){const p=rawPosters.find(p=>p.id===id);return p?`<strong>Poster, ${p.year}</strong><br>${esc(p.bands.join(', '))}${p.story?'<br><q>'+esc(p.story)+'</q>'+humanTag(p):''}<br><a href="${src(p)}" target="_blank" rel="noopener">See the picture</a>`:null}
+  if(x.startsWith('disp-')){const d=disputes.find(d=>d.id===id);return d?`<strong>${esc(d.name)}</strong>, another side<br><q>${esc(d.text)}</q><br>${byline(d)}`:null}
+  if(x.startsWith('tag-')){const a=madeTags[id];return a?`<strong>${esc(a.name)}</strong>, a tag<br><q>${esc(a.about)}</q><br><small>Made by</small> ${whoLink(a.by)}`:null}
+  if(x.startsWith('acct-')){const a=accts[id];return a?`<strong>${esc(a.name)}</strong>, a profile${a.blurb?'<br><q>'+esc(a.blurb)+'</q>'+humanTag(a):''}`:null}
+  const f=baseGuests(1).find(f=>f.x===x);return f?f.h:null}
+function flagItem(x){const l=openFlags(x),n={},h=subject(x);if(!h)return'';l.forEach(f=>n[f.reason]=(n[f.reason]||0)+1);
+  return`<li>${h}<p class="why">${Object.entries(n).map(([r,c])=>esc(REASONS[r]||'Other')+(c>1?' ('+c+' people)':'')).join('<br>')}${state(x)==='covered'?'<br><small>Covered for now</small>':''}</p>${l.filter(f=>f.note).map(f=>`<p><small>Note:</small> <q>${esc(f.note)}</q></p>`).join('')}<button class="go" data-judge="kept" data-on="${esc(x)}">Keep it</button><button class="go" data-judge="down" data-on="${esc(x)}">Take it down, honest mistake</button>${ownerOf(x)?`<button class="go" data-judge="down" data-breach="1" data-on="${esc(x)}">Take it down, breaks the code</button><button class="go out" data-judge="down" data-breach="out" data-on="${esc(x)}">Harassment, threat or hate: they are out</button>`:''}</li>`}
+const reviewHTML=()=>{if(myLv()<2)return'';const l=flagged().sort((a,b)=>(state(b)==='covered')-(state(a)==='covered')).map(flagItem).join(''),d=takenDown().map(x=>[x,subject(x)]).filter(q=>q[1]);
+  return(l?`<h3>Flagged, for you to review</h3><ul>${l}</ul>`:'')+(d.length?`<h3>Taken down</h3><ul>${d.map(([x,h])=>`<li>${h}<br><small>${reviews[x].breach==='out'?'Harassment, account is out':reviews[x].breach?'Broke the community code':'Honest mistake'}</small><br><button class="more" data-judge="kept" data-on="${esc(x)}">Put it back${reviews[x].breach?' and undo the penalty':''}</button></li>`).join('')}</ul>`:'')};
+async function judge(b){if(b.dataset.breach==='out'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to remove this account';return}b.disabled=true;try{if(myLv()<2)throw new Error('Only a trusted curator can do that');await put('reviews',b.dataset.on,{result:b.dataset.judge,breach:b.dataset.breach==='out'?'out':!!b.dataset.breach,owner:ownerOf(b.dataset.on)||'',by:meId,at:Date.now()})}catch(e){console.warn(e);b.disabled=false;b.textContent='That did not save. Try again'}}
+// ---- Contributing: instant guest accounts, bands, memories, vouches and profiles ----
+let accts={},posts=[],vouches=[],ready=false,meId=null,lv={},okd=new Set(),form=null,plain=false;
+try{meId=localStorage.getItem('scenery-me')}catch{}
+const rid=p=>p+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const pickOf=a=>a[Math.floor(Math.random()*a.length)];
+const newName=()=>{let n;do n=pickOf('Loud,Damp,Fuzzy,Borrowed,Late,Velvet,Rusty,Cheap,Feral,Quiet,Broken,Salty,Lucky,Wobbly,Taped,Midnight,Blurry,Spare'.split(','))+pickOf('Basement,Amp,Cassette,Ferry,Flyer,Stapler,Pedal,Raccoon,Kazoo,Tambourine,Fuse,Loft,Van,Encore,Drumstick,Zine,Photocopy,Patch'.split(','))+(10+Math.floor(Math.random()*990));while(Object.values(accts).some(a=>key(a.name)===key(n)));return n};
+// Trust, worked out from vouches: 0 guest, 1 vouched, 2 trusted curator. Never shown as a number.
+const vFor=(x,by)=>vouches.filter(v=>v.target===x&&v.by!==by);
+function levels(){lv={};okd=new Set();for(const i in accts)lv[i]=accts[i].curator&&strikes(i)<2?2:0;
+  const backed=(x,by)=>{const l=vFor(x,by).map(v=>lv[v.by]||0);return l.includes(2)||l.filter(n=>n===1).length>1};
+  for(let go=true;go;){go=false;
+    for(const x of [...posts.map(p=>['post-'+p.id,p.by]),...[...new Set(vouches.map(v=>v.target))].filter(x=>/^(base|mem)-/.test(x)).map(x=>[x,''])])if(!okd.has(x[0])&&((lv[x[1]]||0)>0||backed(...x))){okd.add(x[0]);go=true}
+    for(const i in accts)if(!lv[i]&&strikes(i)<2&&(backed('acct-'+i,i)||posts.filter(p=>p.by===i&&backed('post-'+p.id,i)).length>2)){lv[i]=1;go=true}}}
+const myLv=()=>lv[meId]||0,LABEL=['guest','vouched','trusted curator'],RENAMES=[1,2,99];
+const canSee=p=>state('post-'+p.id)==='ok'||p.by===meId;
+async function put(col,id,data){if(!store)throw new Error('Nothing can be saved from this view.');await store.doc(col+'/'+id).set(data);
+  if(col==='accounts')accts[id]=data;else if(col==='posts')posts=[...posts.filter(p=>p.id!==id),{id,...data}];else if(col==='flags')flags=[...flags.filter(f=>f.id!==id),{id,...data}];else if(col==='disputes')disputes=[...disputes.filter(f=>f.id!==id),{id,...data}];else if(col==='follows')follows=[...follows.filter(f=>f.id!==id),{id,...data}];else if(col==='rulings')rulings={...rulings,[id]:data};else if(col==='merges')merges={...merges,[id]:data};else if(col==='tags')madeTags={...madeTags,[id]:data};else if(col==='tagged')tagged=[...tagged.filter(f=>f.id!==id),{id,...data}];else if(col==='reviews')reviews={...reviews,[id]:data};else vouches=[...vouches.filter(v=>v.id!==id),{id,...data}];changed()}
+async function drop(col,id){await store.doc(col+'/'+id).delete();if(col==='posts')posts=posts.filter(p=>p.id!==id);else if(col==='tagged')tagged=tagged.filter(p=>p.id!==id);else if(col==='follows')follows=follows.filter(p=>p.id!==id);else if(col==='merges'){const m={...merges};delete m[id];merges=m}else vouches=vouches.filter(v=>v.id!==id);changed()}
+async function me(){if(!ready)throw new Error('Still loading. Try again in a moment.');if(meId&&accts[meId])return meId;
+  if(!meId){meId=rid('a');try{localStorage.setItem('scenery-me',meId)}catch{}}
+  await put('accounts',meId,{name:newName(),renames:0,blurb:'',top:{},css:'',made:Date.now(),...(agreedNow?{agreed:CODE,agreedAt:Date.now()}:{}),...(Object.keys(accts).length?{}:{curator:true})});return meId}
+function become(id){meId=id;fresh=[];try{id?localStorage.setItem('scenery-me',id):localStorage.removeItem('scenery-me')}catch{}changed()}
+const GATED=s=>s&&(s.add||['band','memory','edit','picktag','newtag','differ'].includes(s.k));
+const FORM=s=>s&&(s.add||['band','memory','edit','flag','newtag','differ','settle','same'].includes(s.k));
+function changed(){rejoin();levels();remerge();navbar();if(big||!sel)return;if(sel.tip)tip(sel.b);else if(!FORM(sel)){const y=$('sheet').scrollTop;pick(sel);$('sheet').scrollTop=y}}
+function navbar(){const n=ready?waiting().length+urgent().length+(myLv()>1?doubles().length:0):0,f=ready&&myLv()>1?flagged().length:0;$('queue').textContent=f?'Review ('+(n+f)+')':'Vouch'+(n?' ('+n+')':'');const u=ready?newsFor().length:0;$('mine').textContent=(u?'('+u+') ':'')+(accts[meId]?accts[meId].name:'You')}
+const whoLink=id=>accts[id]?`<button class="b" data-who="${esc(id)}">${esc(nameOf(id))}</button>`:'someone';
+// One line saying how solid a fact is, with a button to back it
+function vouchBar(x,by,label='I remember this too'){const n=vFor(x,by).length,mine=vouches.some(v=>v.target===x&&v.by===meId),ok=x.startsWith('acct-')?(lv[x.slice(5)]||0)>0:okd.has(x);
+  return`<span class="vb"><i class="${ok?'':'guest'}"></i>${ok?(n?'Backed by '+n+(n===1?' person':' people'):'From a '+LABEL[lv[by]||0]):'Needs a vouch'+(n?'. '+n+(n===1?' guest agrees':' guests agree'):'')} ${by===meId&&by?'':ready&&store&&!isOut(meId)?`<button class="more" data-vouch="${esc(x)}">${mine?'Undo my vouch':label}</button>`:''} ${x.startsWith('base-')?'':flagBtn(x,by)}</span>`}
+const slug=n=>key(n).replace(/[^a-z0-9]/g,'')||'x',shrT=m=>'mem-'+[slug((D||base).bands[m[0]].n),slug((D||base).bands[m[1]].n)].sort().join('-');
+const byline=p=>`<small>Added by</small> ${whoLink(p.by)} <small>(${isOut(p.by)?'out':LABEL[lv[p.by]||0]})</small>`;
+const mayDrop=p=>p.by===meId&&state('post-'+p.id)!=='down';
+const dropBtn=p=>mayDrop(p)?`<button class="more" data-drop="${esc(p.id)}">Remove</button>`:'';
+const about=p=>p.type==='memory'?(p.about==='room'?D.venues.findIndex(v=>key(v.n)===key(p.name)):findBand(p.name)):findBand(p.band);
+const findBand=n=>{const k=canon(n);return D.bands.findIndex(b=>names(b).includes(k))};
+const aboutLink=p=>{const i=about(p);return i<0?esc(p.name||p.band):p.about==='room'?`<button class="b" data-v="${i}">${esc(D.venues[i].n)}</button>`:chip(i)};
+const memoryItem=(p,link)=>`<li>${link?aboutLink(p)+'<br>':''}${canSee(p)?'<q>'+esc(p.text)+'</q>'+humanTag(p):'<em>'+COVER[state('post-'+p.id)]+'</em>'}<br><small>${esc(p.year||'')}</small> ${byline(p)}${canSee(p)?tagBar('post-'+p.id):'<br>'}${vouchBar('post-'+p.id,p.by)} ${dropBtn(p)}</li>`;
+const bandItem=(p,link)=>`<li>${link?(chip(findBand(p.band))||esc(p.band)+' <em>'+(COVER[state('post-'+p.id)]||'')+'</em>')+'<br>':''}${p.with.length?'<small>Shared members with</small> '+p.with.map(n=>chip(findBand(n))||esc(n)+' ').join('')+'<br>':''}${p.note&&canSee(p)?'<q>'+esc(p.note)+'</q>'+humanTag(p)+'<br>':''}${byline(p)}<br>${vouchBar('post-'+p.id,p.by)} ${dropBtn(p)}</li>`;
+function baseGuests(all){return[...base.bands.filter(b=>!b.s).map(b=>({x:'base-'+slug(b.n),h:chip(findBand(b.n))+'<br><small>This band was part of the scene</small>'})),...base.shared.filter(m=>m[4]===3).map(m=>({x:'mem-'+[slug(base.bands[m[0]].n),slug(base.bands[m[1]].n)].sort().join('-'),h:`${chip(findBand(base.bands[m[0]].n))}<small>and</small> ${chip(findBand(base.bands[m[1]].n))}<br>shared a member`}))].filter(f=>all||state(f.x)==='ok')}
+const waiting=()=>[...posts.filter(p=>!okd.has('post-'+p.id)&&state('post-'+p.id)==='ok').map(p=>({p})),...baseGuests().filter(f=>!okd.has(f.x)),...Object.keys(accts).filter(i=>!lv[i]&&!isOut(i)&&posts.some(p=>p.by===i)).map(a=>({a}))];
+const notReady=()=>store===false?'<p>Nothing can be saved from this view, but you can still look around.</p>':'<p>Loading…</p>';
+const rows=(n,v)=>`<datalist id="${n}">${v.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+const PAGES={
+hub:()=>`<h2>Add something</h2>${!ready||!store?notReady():`<p>No sign-up and no email. ${accts[meId]?'You are '+whoLink(meId):'You get a made-up name the first time you save.'}</p>
+  <p><button class="go wide" data-k="band">A band</button><button class="go wide" data-k="memory">A memory</button><button class="go wide" data-act="add">A show poster</button></p>
+  <p>What you add shows up right away, with a ? until someone vouches for it. Anyone can flag something that is wrong or hurtful, and a curator will look at it.</p><p><button class="more" data-k="code">Read the community code</button></p>`}`,
+band:s=>`<div class="form"><h2>${s.name?'Add to this band':'Add a band'}</h2>
+  <label>Band name</label>${single('name',s.name||'','Start typing')}
+  <div class="two"><label>From<input id="f-from" inputmode="numeric" maxlength="4" value="${esc(s.from||yr(t))}"></label><label>To <small>if you know</small><input id="f-to" inputmode="numeric" maxlength="4" value="${esc(s.to||'')}"></label></div><p><small>Rough years are fine.</small></p>
+  <label>Shared members with <small>other bands, optional</small></label>${picker('with',[],12,'Start typing a band')}
+  <label>Anything you remember? <small>optional</small><textarea id="f-note" rows="3" maxlength="600" data-words="${TIGHT}"></textarea>${count('note',TIGHT)}</label>${humanBox()}
+  <p id="err" role="alert"></p><button class="go" data-act="saveband">Save</button></div>`,
+memory:s=>`<div class="form"><h2>Add a memory</h2><label>About which band or room?</label>${single('about',s.name||'','Start typing',1)}
+  <label>Around when?<input id="f-year" inputmode="numeric" maxlength="4" value="${yr(t)}"></label>
+  <label>What do you remember?<textarea id="f-text" rows="4" maxlength="600" data-words="${TIGHT}"></textarea>${count('text',TIGHT)}</label>${humanBox()}<p><small>Bands, not people: please leave out who was in them. No home addresses, and anything a friend would not want posted.</small></p>
+  <p id="err" role="alert"></p><button class="go" data-act="savemem">Save</button></div>`,
+about:()=>`<div class="about"><h2>About</h2>
+  <p>Being online used to be personal. You found a message board, got to know the regulars and made real friends there.</p>
+  <p>There is nothing wrong with so much of life being online now. But most of it passes through late-stage capitalism and its algorithms, and somewhere in there the people went missing.</p>
+  <p><strong>This is a map of people making things together.</strong></p>
+  <p>Culture comes from a place and a time. A few people share a practice space, a stage and a drummer, and a new sound comes out of it. Then the bands split, the rooms close and the posters end up in a box. I want to get all of that on the map while people still remember it.</p>
+  <p>It is for new bands as much as old ones. The same lines that show who played with whom in 2004 can show you who to go and hear tonight.</p>
+  <p>Local still matters, and it can mean more than a town. Vaporwave was spread across the whole world and still belonged to one sound and one moment. Hyperpop did it again. Those are scenes too.</p>
+  <p>Scenes take work. Somebody has to:</p>
+  <ul class="dots"><li>start the band, and keep practising</li><li>book the show</li><li>draw the poster, and put it up all over town</li><li>turn up, and talk their friends into coming</li><li>buy the shirt</li><li>go and see the touring band on a Tuesday</li></ul>
+  <p>That work is what holds a community together. This site is here to remember it and give credit for it.</p>
+  <p>It runs on punk rules. Do it yourself. No ads, no hidden algorithm, and nobody collects followers. Harass someone and you are out.</p>
+  <p>Bands with more links, and more people who remember them, are drawn bigger. That is the whole formula. Zoom in, or tap <strong>Dig for a small band</strong>, to find the ones that played to twelve people.</p>
+  <p><button class="more" data-k="code">Read the community code</button></p>
+  <h3>Who this belongs to</h3>
+  <p>This is not a business. It is inspired by Wikimedia, the nonprofit behind Wikipedia, though the two are not connected. I am working towards making this a nonprofit too. For now it is just me.</p>
+  <h3>Where it all comes from</h3>
+  <p>Some of the first entries were built from facts on Wikipedia, which shares its pages under a <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">Creative Commons licence</a>, and on other public pages. Each of those links back to its source. I am also adding what I remember myself.</p>
+  <p>Wikipedia doesn't have every band, room and show, and most of a scene happens under the radar. That is the part this is for, and it can only come from the people who were there. I want it to fill up with what we remember together, about real places, moments in time and scenes that never had an address.</p>
+  <p>What people add here is shared under that same licence. Anyone can reuse it with credit, as long as they keep it open too, so nobody can take it and lock it up. Poster art still belongs to the artists who made it.</p>
+  <h3>Real people only</h3>
+  <p>Everything here should come from something a real person did, saw or made.</p>
+  <ul class="dots"><li>No AI artists</li><li>No fake memories</li><li>No invented history</li></ul>
+  <p>The map names bands, not the people in them. It shows that two bands shared a member, never who. If a band is named after somebody, that is fine.</p>
+  <p>A community lived it, so a community vouches for it.</p>
+  <p>Done well, a scene can reach more people now than it did at the time. Maybe you were at the show. Maybe you were born ten years later. Either way, I hope it gets you to put on a show of your own, or go out and support somebody playing now.</p>
+  <h3>AI</h3>
+  <p>AI is here to stay, and people will use it to help them write. We would sooner celebrate the people who don't. If you wrote something yourself, give it the ${HUMAN()} tag.</p>
+  <p>Nothing without the tag is suspect. It only means nobody said. This page doesn't wear it, because AI helped draft it.</p>
+  <p>I use it too. I have wanted to build this since 2011, and never had the chance to build it or pay for it. AI changed that. It helps write the code, try out ideas, and gather facts from public pages.</p>
+  <p>I won't tell you it democratizes software. We still live under capitalism. But it makes building faster and cheaper, and counterculture has to use whatever tools it can get its hands on.</p>
+  <h3>Your privacy</h3>
+  <p>I don't want to know who you are. The site only needs to know that the same person made the same edits.</p>
+  <p><strong>What it keeps</strong></p><ul class="dots"><li>A random account number and your made-up name</li><li>Your profile, if you fill it in</li><li>What you add, vouch for, flag and follow</li><li>When you signed the community code</li></ul>
+  <p><strong>What it never asks for or keeps</strong></p><ul class="dots"><li>Your email, real name or phone number</li><li>Your location, or the location hidden in a photo you upload</li><li>Your internet address, or what you looked at</li></ul>
+  <p>There are no trackers, and nothing is sold. The companies that host and deliver the site do see internet addresses, as they do for every website.</p>
+  <p>What you add is public. Flags are only seen by curators. If someone has added something about you, flag it as being about you, and it is covered right away until a curator looks.</p></div>`,
+code:s=>`<h2>Community code</h2>${s.next?'<p><strong>Please read and sign this before you add anything.</strong></p>':''}${codeHTML()}${signed()?`<p><small>You signed this${accts[meId].agreedAt?' on '+new Date(accts[meId].agreedAt).toLocaleDateString():''}.</small></p>`:ready&&store?`<p id="err" role="alert"></p><button class="go" data-act="sign">I agree, sign as ${accts[meId]?esc(accts[meId].name):'a guest'}</button>`:''}`,
+flag:s=>`<div class="form"><h2>Flag this</h2><p>What is wrong with it?</p><label>Anything the curator should know? <small>optional</small><textarea id="f-why" rows="2" maxlength="300"></textarea></label><p>Pick a reason to send it:</p>${Object.entries(REASONS).map(([k,v])=>`<button class="go wide" data-reason="${k}">${v}</button>`).join('')}<p><small>The first three cover it right away. The rest leave it up until a curator has looked. Only curators see flags, and the person who added this is not told who sent them.</small></p><p id="err" role="alert"></p></div>`,
+same:s=>{const b=D.bands[s.b];return`<div class="form"><h2>Same band twice?</h2><p>Everything on <strong>${esc(b.n)}</strong> moves to the band you pick, and this name is kept as another spelling. You can split them again later.</p><label>It is really</label>${single('to','','Start typing')}<p id="err" role="alert"></p><button class="go" data-act="joinb">Join them</button></div>`},
+differ:s=>`<div class="form"><h2>I remember it differently</h2><p>About <strong>${esc(topicName(s.on))}</strong>. The map says ${esc(nowSays(s.on))}.</p><p>What you write goes up beside the current version right away. Somebody trusted in this scene will look at it, and both sides can stay.</p>
+  <label>Which part?<select id="f-part">${Object.entries(PARTS).map(([k,v])=>`<option value="${k}" ${s.part===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <div class="two" id="yrs" ${s.part&&s.part!=='years'?'hidden':''}><label>From<input id="f-from" inputmode="numeric" maxlength="4"></label><label>To <small>if you know</small><input id="f-to" inputmode="numeric" maxlength="4"></label></div>
+  <label>How do you remember it?<textarea id="f-text" rows="4" maxlength="600" data-words="${TIGHT}"></textarea>${count('text',TIGHT)}</label>${humanBox()}<p id="err" role="alert"></p><button class="go" data-act="savediffer">Send it</button></div>`,
+heard:s=>`<h2>We heard you</h2>${s.flag?`<p>Your flag is in: <strong>${esc(REASONS[s.flag])}</strong>.</p>`:`<p>Your side of <strong>${esc(topicName(s.on))}</strong> is up for everyone to see.</p>`}<ol class="steps"><li class="ok">Sent ${new Date(s.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</li><li>A trusted curator looks at it</li><li>You see what they decided${s.flag?'':', and why'}</li></ol><p>${s.flag?'':'You are now following this. '}Come back in this browser and open <button class="more" data-act="tome">your page</button> to see where it is at.${s.flag?'':' A number shows beside your name when there is news.'}</p>${s.flag?`<p><button class="go" data-act="heardback">Back</button></p>`:`<p>${topicLink(s.on)}</p>`}`,
+settle:s=>{const d=disputes.find(d=>d.id===s.id);if(!d)return'<h2>Settle it</h2><p>This is gone.</p>';return`<div class="form"><h2>Settle it</h2><p>About ${topicLink(d.on,d.name)}</p><p><small>The map says</small> ${esc(nowSays(d.on))}</p><p>${claim(d)}</p><p><small>${1+vFor('disp-'+d.id,d.by).length} for this, ${vFor('orig-'+d.id,'').length} for how it is written.</small></p><label>Why? <small>everyone can read this</small><textarea id="f-why2" rows="3" maxlength="600" data-words="${TIGHT}"></textarea>${count('why2',TIGHT)}</label><p id="err" role="alert"></p><button class="go wide" data-rule="both">Keep both sides</button><button class="go wide" data-rule="changed">Change the record</button><button class="go wide" data-rule="kept">Leave it as it was</button><p><small>If you can't tell who is right, keep both.${d.part==='years'?'':' Changing the record notes the correction in the history. The page itself still has to be edited by hand.'}</small></p></div>`},
+hist:s=>{const e=events(s.on),x=topicSel(s.on),o=x&&(x.b!=null?base.bands.find(b=>bandOn(b)===s.on):D.venues[x.v]);return`<h2>History</h2><p>${topicLink(s.on)}</p>${e.length?'<ul>'+e.map(evLine).join('')+'</ul>':''}${o?`<p><small>Started ${o.s?'from <a href="'+esc(o.s)+'" target="_blank" rel="noopener">'+esc(outlet(o.s))+'</a>':'from memory'}, ${esc(D.checked)}</small></p>`:''}`},
+tags:()=>{const l=usedTags(),n=myTags().length;return`<h2>Tags</h2><p>Pick one to see every band, room, poster and memory wearing it.</p><div class="tags big">${l.map(([i])=>tagChip(i)).join('')}</div><h3>Make a tag</h3>${!ready||!store?notReady():isOut(meId)?'':myLv()<1?'<p>Anyone can use a tag. To make one, people have to vouch for you first. Add something you remember and they will.</p>':n>=TAGMAX?'<p>You have made your eight. Choose well next time.</p>':`<p>Name a micro genre, a kind of night, a thing only your scene would get. You have ${TAGMAX-n} of ${TAGMAX} left.</p><button class="go" data-k="newtag">Make a tag</button>`}`},
+newtag:s=>`<div class="form"><h2>Make a tag</h2><label>Name <small>three words at most</small><input id="f-tname" maxlength="28" autocapitalize="off" value="${esc(s.name||'')}" placeholder="ferry core"></label><label>What does it mean?<textarea id="f-tabout" rows="2" maxlength="100" data-words="12"></textarea>${count('tabout',12)}</label><p id="err" role="alert"></p><button class="go" data-act="savetag">Make it</button></div>`,
+tag:s=>{const x=allTags()[s.id];if(!x)return'<h2>Tag</h2><p>This tag is gone.</p>';const w=wearing(s.id),none=!w.b.length&&!w.v.length&&!w.m.length&&!w.p.length&&!w.who.length;
+  return`<h2>${esc(x.n)}</h2><p>${esc(x.d||'')}${x.by?`<br><small>Made by</small> ${whoLink(x.by)}`:''}</p>${none?'<p><small>Nothing wears this yet. Open a band, room, poster or memory and tap + tag.</small></p>':''}${w.b.length?'<h3>Bands</h3>'+[...w.b].sort((a,b)=>D.bands[a].a-D.bands[b].a).map(j=>chip(j)+'<small class="yr">'+yr(D.bands[j].a)+'</small>').join(''):''}${w.v.length?'<h3>Rooms</h3>'+w.v.map(v=>`<button class="b" data-v="${v}">${esc(D.venues[v].n)}</button>`).join(''):''}${w.m.length?'<h3>Memories</h3><ul>'+w.m.map(p=>p.type==='memory'?memoryItem(p,1):bandItem(p,1)).join('')+'</ul>':''}${gridFor('Posters',w.p)}${w.who.length?'<h3>People</h3>'+w.who.map(whoLink).join(''):''}<p><button class="more" data-k="tags">All tags</button> ${x.by?flagBtn('tag-'+s.id,x.by):''}</p>`},
+picktag:s=>{const has=new Map(tagsOn(s.on,s.g)),mine=new Set(tagged.filter(x=>x.on===s.on&&x.by===meId).map(x=>x.tag));return`<h2>Tag it</h2><p>${esc(s.what||'')}</p><p><small>Eight at most. A ? means one guest said so. Tap it to agree.</small></p><p id="err" role="alert"></p><div class="tags big">${usedTags().filter(([i])=>i!=='human').map(([i,x])=>`<button class="tag" data-put="${esc(i)}" aria-pressed="${mine.has(i)||has.get(i)===true}" ${x.g!=null&&x.g===s.g?'disabled':''} ${has.has(i)&&!mine.has(i)&&myLv()>1?'data-off="1"':''}>${esc(x.n)}${has.has(i)&&!has.get(i)?' ?':''}</button>`).join('')}</div><button class="go" data-act="tagdone">Done</button>`},
+queue:()=>{const w=ready?waiting():[];const f=ready?reviewHTML():'';return`<h2>${f?'Review':'Needs a vouch'}</h2>${!ready?notReady():`${f}${f?'<h3>Needs a vouch</h3>':''}${myLv()>1&&doubles().length?'<h3>Same band twice?</h3><ul>'+doubles().map(([a,b])=>`<li>${chip(a)}<small>and</small> ${chip(b)}<br><button class="go sm" data-join="${a}" data-to="${b}">Yes, join them</button><button class="go sm" data-apart="${a}">No, two bands</button></li>`).join('')+'</ul>':''}${urgent().length?'<h3>Remembered differently</h3><p>Most followed first. Anything waiting over two weeks moves to the top.</p><ul>'+urgent().map(d=>sideItem(d,1)).join('')+'</ul><h3>Needs a vouch</h3>':''}<p>Were you there? Back what you remember.</p>${w.length?'<ul>'+w.map(q=>q.a?`<li>${whoLink(q.a)} <small>has been adding things</small><br>${vouchBar('acct-'+q.a,q.a,'I know them')}</li>`:q.p?(q.p.type==='band'?bandItem(q.p,1):memoryItem(q.p,1)):`<li>${q.h}<br>${vouchBar(q.x,'')}</li>`).join('')+'</ul>':'<p>Nothing is waiting right now.</p>'}`}`},
+who:s=>{const a=accts[s.id];if(!a)return'<h2>Your account</h2>'+notReady();const mine=s.id===meId,l=lv[s.id]||0,ps=posts.filter(p=>p.by===s.id),po=posters.filter(p=>p.by===s.id);
+  return`<h2>${mine?'Your page':'Contributor'}</h2><p><strong>${esc(nameOf(s.id))}</strong>, ${isOut(s.id)?'out':LABEL[l]}</p>${mine?'':'<p>'+vouchBar('acct-'+s.id,s.id,'I know them')+'</p>'}${isOut(s.id)?'':state('acct-'+s.id)==='ok'?'<div id="box"></div>'+(a.human&&a.blurb?'<p>'+HUMAN()+' <small>description</small></p>':''):'<p><em>'+COVER[state('acct-'+s.id)]+'</em></p>'}${!isOut(s.id)&&state('acct-'+s.id)==='ok'&&cleanCSS(a.css).trim()?`<button class="more" data-act="plain">${plain?"Show their style":"Plain view"}</button>`:""}
+  ${mine||myLv()>1?(strikes(s.id)?`<p class="why">${mine?standing(s.id):strikes(s.id)+' taken down for breaking the community code'}</p>`:''):''}${mine?`<p><button class="go" data-k="edit" ${isOut(meId)?'hidden':''}>Edit my page</button></p>${l||isOut(meId)?'':'<p><small>Once people vouch for you, more of this page opens up.</small></p>'}`:''}
+  ${mine?raisedHTML():myLv()>1&&l===1?`<p><button class="go" data-crown="${esc(s.id)}">Make them a trusted curator</button></p>`:''}
+  <h3>Added to the map</h3>${ps.length?'<ul>'+ps.map(p=>p.type==='band'?bandItem(p,1):memoryItem(p,1)).join('')+'</ul>':po.length?'':'<p><small>Nothing yet.</small></p>'}${po.length?thumbs(po):''}
+  ${mine?`<p><button class="more" data-k="code">Community code</button></p><h3>Keeping this account</h3><p>It lives in this browser. On the real site, one tap would save it with a passkey, so it follows you to a new phone.</p>${CONFIG.ethereum==='everyone'||(CONFIG.ethereum==='curators'&&l>1)?'<p>You could also link an Ethereum address, by signing a message. It costs nothing and stays private.'+(CONFIG.ethereum==='curators'?' <small>Only curators see this for now.</small>':'')+'</p>':''}<h3>For testing only</h3><p>Try the vouching from both sides:</p><p><button class="go" data-act="newguest">Be a new guest</button></p>${Object.keys(accts).length>1?'<p><small>Or switch to</small> '+Object.keys(accts).filter(i=>i!==meId).map(i=>`<button class="b" data-be="${esc(i)}">${esc(accts[i].name)}</button>`).join('')+'</p>':''}`:''}`},
+edit:()=>{const a=accts[meId];if(!a)return notReady();const l=myLv(),left=RENAMES[l]-(a.renames||0),y=yr(t);return`<div class="form"><h2>Edit my page</h2>
+  <label>Name <small>${left>0?(l>1?'':left===1?'you can change this once':'you can change this '+left+' times'):'already changed'}</small><input id="f-nick" maxlength="24" value="${esc(a.name)}" ${left>0?'':'disabled'}></label>
+  <label>About you <small>${WORDS} words at most, so choose well</small><textarea id="f-blurb" rows="3" maxlength="240" data-words="${WORDS}">${esc(a.blurb||'')}</textarea>${count('blurb',WORDS,a.blurb||'')}</label>${humanBox(a.human)}
+  <label>Your top 8</label>${picker('top',(a.top||{})[y]||[],8,'Start typing a band')}
+  <label>As of which year? <small>keep one for each era</small><input id="f-topy" inputmode="numeric" maxlength="4" value="${y}"></label>
+  ${l?`<label>Your CSS <small>go on, wreck it</small><textarea id="f-css" rows="7" maxlength="4000" spellcheck="false" autocapitalize="off">${esc(a.css||'')}</textarea></label><p><button class="more" data-act="egcss">Give me something loud</button> <small>Try .profile, .name, .blurb, .top8, .band</small></p>`:''}
+  <h3>Preview</h3><div id="box"></div><p id="err" role="alert"></p><button class="go" data-act="saveme">Save</button></div>`}};
+const LOUD=`.profile {
+  background: #0a0a3c radial-gradient(#fff 1px, transparent 2px) 0 0 / 34px 34px;
+  color: #7df9ff;
+  font-family: "Comic Sans MS", "Comic Neue", cursive;
+  border: 6px ridge #ff2f92;
+}
+.name { color: #ff0; text-shadow: 3px 3px 0 #ff2f92; }
+.name::after { content: " ★"; }
+.band { color: #fff; background: #3a1fd6; margin: 3px 0; }`;
+// Profile CSS: no loading from outside, no escapes that could hide it, and nothing that reaches past the box
+const cleanCSS=c=>String(c||'').slice(0,4000).replace(/\\/g,'').replace(/\/\*[\s\S]*?(\*\/|$)/g,' ').replace(/@(import|font-face|namespace|charset)[^;{}]*(;|\{[^}]*\}?|$)/gi,'').replace(/\b(url|src|image|image-set|-webkit-image-set|cross-fade|element|paint)\s*\(/gi,'blocked(').replace(/:host(-context)?/gi,'.x').replace(/::slotted|::part/gi,'.x');
+function topFor(a){const ys=Object.keys(a.top||{}).filter(y=>(a.top[y]||[]).length).map(Number);if(!ys.length)return null;const y=ys.reduce((p,q)=>Math.abs(q-t)<Math.abs(p-t)?q:p);return{y,l:a.top[y],more:ys.filter(z=>z!==y).sort()}}
+function drawBox(a){const el=$('box');if(!el||!a)return;el.replaceChildren();const h=document.createElement('div');el.append(h);const r=h.attachShadow({mode:'open'}),mk=(g,c,x)=>{const e=document.createElement(g);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  r.append(mk('style','',".profile{padding:14px;background:#fff;color:#000;font:13px/1.45 Verdana,Vera,sans-serif;min-height:120px;box-sizing:border-box}.name{font:22px/1.1 Silkscreen,Verdana,sans-serif;margin:0 0 6px;overflow-wrap:anywhere}.blurb{margin:0 0 10px;overflow-wrap:anywhere}.title{font-size:13px;margin:0 0 4px}.top8{margin:0;padding-left:24px}.band button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;text-decoration:underline;cursor:pointer;text-align:left}.also{font-size:12px;margin:8px 0 0}"),mk('style','',cleanCSS(a.css)),mk('style','','@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}'));
+  const p=mk('div','profile');p.append(mk('h1','name',a.name),mk('p','blurb',clip(a.blurb||'')||'No blurb yet.'));const T=topFor(a);
+  if(T){p.append(mk('h2','title','Top 8, '+T.y));const o=mk('ol','top8');T.l.forEach(n=>{const i=findBand(n),li=mk('li','band',i<0?n:null);if(i>=0){const b=mk('button','',D.bands[i].n);b.onclick=()=>pick({b:i},true);li.append(b)}o.append(li)});p.append(o);if(T.more.length)p.append(mk('p','also','Scrub to see '+T.more.join(', ')))}
+  r.append(p)}
+const WORDS=25,words=v=>(String(v).trim().match(/\S+/g)||[]).length,clip=v=>String(v).trim().split(/\s+/).slice(0,WORDS).join(' ');
+const TIGHT=50,limitOf=e=>+e.dataset.words;
+const count=(id,max,v='')=>`<small class="cnt" id="c-${id}" aria-live="polite">${words(v)} of ${max} words</small>`;
+const tally=e=>{const n=words(e.value),c=$('c-'+e.id.slice(2)),m=limitOf(e);if(c){c.textContent=n+' of '+m+' words';c.style.color=n>m?'#b00020':''}};
+const tight=()=>{for(const e of document.querySelectorAll('#sheet [data-words]'))if(words(e.value)>limitOf(e))throw new Error('Keep it to '+limitOf(e)+' words. You have '+words(e.value)+'.')};
+const lines=v=>[...new Map(v.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>[key(x),x])).values()];
+const preview=()=>{const a=accts[meId];if(a&&$('f-blurb')){const y=val('topy')||yr(t);drawBox({name:val('nick'),blurb:val('blurb'),css:$('f-css')?$('f-css').value:'',top:{...(a.top||{}),[y]:lines(val('top')).slice(0,8)}})}};
+const okYear=y=>y>=1950&&y<=2100;
+async function sending(btn,fn){const was=btn.textContent;btn.disabled=true;btn.textContent='Saving…';$('err').textContent='';try{unsure();tight();await fn()}catch(e){console.warn(e);if($('err'))$('err').textContent=e.message||'It did not save. Try again.';btn.disabled=false;btn.textContent=was}}
+const mind=()=>{if(!signed())throw new Error('Please sign the community code first.');if(strikes(meId)>2)throw new Error('This account is out.');if((lv[meId]||0)<1&&posts.filter(p=>p.by===meId&&!okd.has('post-'+p.id)).length>=20)throw new Error('You have 20 things waiting for a vouch. Give people a chance to catch up.')};
+const reveal=x=>{sel=null;pick(x,true);t=Math.max(D.from,Math.min(D.to-.01,t));paint()};
+const ACTS={
+joinb:b=>sending(b,async()=>{const n=val('to'),i=findBand(n),f=D.bands[sel.b];if(i<0)throw new Error('That band is not on the map.');if(i===sel.b)throw new Error('That is the same page. Pick the other one.');await join(null,f.n,D.bands[i].n)}),
+saveband:b=>sending(b,async()=>{const band=val('name').slice(0,80),from=+val('from'),to=val('to')?+val('to'):null;if(!key(band))throw new Error('What was the band called?');if(!okYear(from)||(to!=null&&!okYear(to)))throw new Error('Use four-digit years.');if(to!=null&&to<from)throw new Error('The last year is before the first one.');
+  const wit=lines(val('with')).filter(n=>key(n)&&key(n)!==key(band)).slice(0,12).map(n=>n.slice(0,80)),id=rid('c'),like=findBand(band)<0?similar(band,-1):-1;if(like>=0&&ack!==key(band)){ack=key(band);throw new Error('Did you mean '+D.bands[like].n+'? Change the name, or save again to add a new band.')}const d={type:'band',band,from,to,with:wit,note:val('note').slice(0,600),...(humanOn()&&val('note')?{human:true}:{}),at:Date.now()};
+  await me();mind();await put('posts',id,{...d,by:meId});reveal({b:findBand(band)})}),
+savemem:b=>sending(b,async()=>{const n=val('about'),text=val('text').slice(0,1000),y=+val('year'),i=findBand(n),v=D.venues.findIndex(v=>key(v.n)===key(n));if(i<0&&v<0)throw new Error('That band or room is not on the map yet. Add the band first.');if(!text)throw new Error('What do you remember?');if(!okYear(y))throw new Error('Use a four-digit year.');const id=rid('c'),d={type:'memory',about:i>=0?'band':'room',name:i>=0?D.bands[i].n:D.venues[v].n,year:y,text,...(humanOn()?{human:true}:{}),at:Date.now()};
+  await me();mind();await put('posts',id,{...d,by:meId});reveal(i>=0?{b:findBand(d.name)}:{v})}),
+savediffer:b=>sending(b,async()=>{inOrOut();const on=sel.on,part=val('part'),text=val('text'),from=part==='years'?+val('from'):0,to=part==='years'&&val('to')?+val('to'):0;if(part==='years'&&!okYear(from))throw new Error('Which year do you think it started? Use four digits.');if(to&&(!okYear(to)||to<from))throw new Error('Check the last year.');if(!text)throw new Error('How do you remember it?');const id=rid('d'),at=Date.now(),h=humanOn(),name=topicName(on);await me();if(disputes.filter(d=>d.by===meId&&!settled(d)).length>=8)throw new Error('You have eight waiting already. Give people a chance to look.');await put('disputes',id,{on,name,part,text,...(from?{from}:{}),...(to?{to}:{}),...(h?{human:true}:{}),by:meId,at});await follow(on,true);sel=null;pick({k:'heard',on,at})}),
+tome:()=>openMe(),heardback:()=>{const x=sel.back;sel=null;pick(x&&(x.b==null||D.bands[x.b])?x:{k:'queue'})},
+savetag:b=>sending(b,async()=>{inOrOut();const name=val('tname').toLowerCase().replace(/\s+/g,' '),about=val('tabout'),i=tid(name);if(myLv()<1)throw new Error('People have to vouch for you before you can make tags.');if(myTags().length>=TAGMAX)throw new Error('You have made your eight.');if(!/^[\p{L}\p{N}][\p{L}\p{N} &'\-]{1,27}$/u.test(name)||name.split(' ').length>3)throw new Error('Use one to three words, letters and numbers.');if(allTags()[i]||madeTags[i])throw new Error('That tag already exists.');if(!about)throw new Error('Say what it means, so others can use it.');await put('tags',i,{name,about,by:meId,at:Date.now()});sel=null;pick({k:'tag',id:i})}),
+tagdone:()=>{const x=sel.back;sel=null;pick(x&&(x.b==null||D.bands[x.b])?x:{k:'tags'})},
+saveme:b=>sending(b,async()=>{inOrOut();const a={...accts[meId]},n=val('nick');if(n!==a.name){if((a.renames||0)>=RENAMES[myLv()])throw new Error('You have used your name change.');if(!/^[\p{L}\p{N} _.-]{3,24}$/u.test(n))throw new Error('Names are 3 to 24 letters, numbers or spaces.');if(/curator|admin|moderator|scenery/i.test(n)||Object.entries(accts).some(([i,x])=>i!==meId&&key(x.name)===key(n)))throw new Error('That name is taken.');a.name=n;a.renames=(a.renames||0)+1}
+  const y=+val('topy');if(!okYear(y))throw new Error('Use a four-digit year for the top 8.');a.blurb=val('blurb').slice(0,240);if(humanOn()&&a.blurb)a.human=true;else delete a.human;a.top={...(a.top||{}),[y]:lines(val('top')).slice(0,8).map(x=>x.slice(0,80))};if(!a.top[y].length)delete a.top[y];if($('f-css'))a.css=$('f-css').value.slice(0,4000);
+  await put('accounts',meId,a);sel=null;pick({k:'who',id:meId})}),
+plain:()=>{plain=!plain;pick(sel)},
+egcss:()=>{$('f-css').value=LOUD;preview()},
+newguest:async()=>{become(null);try{await me();pick({k:'who',id:meId})}catch(e){$('msg').textContent=e.message}}};
+async function openMe(){if(!ready||!store)return pick({k:'who',id:meId});try{await me();fresh=newsFor();pick({k:'who',id:meId});if(fresh.length)await put('accounts',meId,{...accts[meId],seen:Date.now()})}catch(e){console.warn(e);$('msg').textContent=e.message}}
+const inOrOut=()=>{if(isOut(meId))throw new Error('This account is out.')};
+async function vouch(x,btn){btn.disabled=true;try{inOrOut();await me();const id=x+'__'+meId;vouches.some(v=>v.id===id)?await drop('vouches',id):await put('vouches',id,{target:x,by:meId,at:Date.now()})}catch(e){console.warn(e);btn.disabled=false;btn.textContent='That did not save. Try again'}}
+// Clicks that belong to contributing; returns true when handled
+function contrib(b){const d=b.dataset;if(d.act==='sign'){const next=sel.next;agreedNow=true;sending(b,async()=>{await me();if(!signed())await put('accounts',meId,{...accts[meId],agreed:CODE,agreedAt:Date.now()});pick(next||{k:'hub'})}).finally(()=>{agreedNow=false});return true}if(d.addb!=null)choose(b.closest('.pk'),d.addb);else if(d.delb!=null){const p=b.closest('.pk'),x=p.querySelector('textarea');x.value=lines(x.value).filter(n=>n!==d.delb).join('\n');drawPk();preview()}else if(d.same!=null)pick({k:'same',b:+d.same});else if(d.join!=null)join(b,D.bands[+d.join].n,D.bands[+d.to].n);else if(d.apart!=null)put('merges',tid(D.bands[+d.apart].n),{from:D.bands[+d.apart].n,to:'',by:meId,at:Date.now()}).catch(e=>console.warn(e));else if(d.split)drop('merges',d.split).catch(e=>console.warn(e));else if(d.vouch)vouch(d.vouch,b);else if(d.tag)pick({k:'tag',id:d.tag},true);else if(d.put)toggleTag(b);else if(d.follow)(async()=>{b.disabled=true;try{inOrOut();await me();await follow(d.follow)}catch(e){console.warn(e);b.disabled=false}})();else if(d.hist)pick({k:'hist',on:d.hist});else if(d.differ)pick({k:'differ',on:d.differ,part:d.part||''});
+  else if(d.weigh)(async()=>{b.disabled=true;try{inOrOut();await me();const o=d.weigh.replace(/^(disp|orig)/,m=>m==='disp'?'orig':'disp')+'__'+meId;if(vouches.some(v=>v.id===o))await drop('vouches',o);await vouch(d.weigh,b)}catch(e){console.warn(e);b.disabled=false}})();
+  else if(d.looking)put('rulings',d.looking,{result:'looking',why:'',by:meId,at:Date.now()}).catch(e=>console.warn(e));else if(d.settle)pick({k:'settle',id:d.settle});
+  else if(d.rule)sending(b,async()=>{const x=disputes.find(q=>q.id===sel.id);if(myLv()<2)throw new Error('Only a trusted curator can settle this.');if(x.by===meId)throw new Error('Somebody else has to settle yours.');if(!val('why2'))throw new Error('Say why. They took the time to tell you.');await put('rulings',x.id,{result:d.rule,why:val('why2'),...(d.rule==='changed'&&x.part==='years'?{was:nowSays(x.on)}:{}),by:meId,at:Date.now()});const to=topicSel(x.on);sel=null;pick(to||{k:'queue'},true)});
+  else if(d.crown){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to trust them with this scene'}else if(myLv()>1)put('accounts',d.crown,{...accts[d.crown],curator:true}).catch(e=>console.warn(e))}else if(d.tagit){const h=$('sheet').querySelector('h2');pick({k:'picktag',on:d.tagit,g:d.g===''?null:+d.g,what:d.tagit.startsWith('post-')?'This memory':sel&&sel.p?'This poster':h?h.textContent:'',back:sel})}else if(d.flag)pick({k:'flag',x:d.flag,back:sel&&!sel.tip?sel:sel?{b:sel.b}:null});else if(d.judge)judge(b);else if(d.reason==='wrong'&&topicOfFlag(sel.x)){const on=topicOfFlag(sel.x);sel=null;pick({k:'differ',on,part:'story'})}else if(d.reason)sending(b,async()=>{const x=sel.x,back=sel.back;inOrOut();await me();const at=Date.now();await put('flags',x+'__'+meId,{target:x,by:meId,reason:d.reason,note:val('why').slice(0,300),at});sel=null;pick({k:'heard',flag:d.reason,at,back})});else if(d.who)pick({k:'who',id:d.who});else if(d.k)pick({k:d.k,name:d.name||'',from:d.from||'',to:d.to||''});else if(d.be){become(d.be);openMe()}else if(d.drop){if(b.dataset.sure)drop('posts',d.drop).catch(e=>{console.warn(e);b.textContent='Could not remove it'});else{b.dataset.sure=1;b.textContent='Tap again to remove'}}else if(ACTS[d.act])ACTS[d.act](b);else return false;return true}
+// Added bands join the graph. A shared member needs no name: the link is what matters
+function mergePosts(){const mk=(n,p)=>{let i=findBand(n);if(i<0){i=D.bands.length;D.bands.push({n,a:p.from,b:(p.to??p.from+1)+.99,g:null,s:'',q:1,v:[],t:[],from:p.id,...(canon(p.band)!==canon(n)?{stub:1}:{})})}return i};
+  for(const p of [...posts].filter(p=>p.type==='band'&&state('post-'+p.id)==='ok').sort((a,b)=>a.at-b.at)){const i=mk(p.band,p),b=D.bands[i],_=b.stub?(delete b.stub,b.a=p.from,b.b=(p.to??p.from+1)+.99):0,k=okd.has('post-'+p.id)?5:4;(b.posts||=[]).push(p.id);
+    for(const n of p.with){const j=mk(n,p),o=D.bands[j];D.shared.push([i,j,Math.max(b.a,o.a),1,k]);(b.nb||=[]).push(j);(o.nb||=[]).push(i)}}}
+function listen(d){const need=new Set(['accounts','posts','vouches','flags','reviews','tags','tagged','disputes','follows','rulings','merges']);const str=x=>String(x??'');
+  const on=(col,fn)=>d.collection(col).onSnapshot(s=>{const was=JSON.stringify([accts,posts,vouches,flags,reviews,madeTags,tagged,disputes,follows,rulings,merges]);fn(s.docs);const first=need.delete(col);if(!need.size&&!ready&&!(s.metadata&&s.metadata.fromCache&&!s.docs.length)){ready=true;changed();if(form){pick(form.sel);for(const i in form.v)if($(i)){if($(i).type==='checkbox')$(i).checked=form.v[i];else $(i).value=form.v[i]};form=null;drawPk();preview()}return}if(ready&&JSON.stringify([accts,posts,vouches,flags,reviews,madeTags,tagged,disputes,follows,rulings,merges])!==was)changed()},e=>console.warn(e));
+  on('accounts',l=>{accts=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{name:str(v.name)||'Guest',renames:+v.renames||0,blurb:str(v.blurb),...(v.human===true?{human:true}:{}),css:str(v.css),top:Object.fromEntries(Object.entries(v.top||{}).map(([y,b])=>[y,Array.isArray(b)?b.map(str):[]])),made:+v.made||0,...(+v.seen?{seen:+v.seen}:{}),...(+v.agreed?{agreed:+v.agreed,agreedAt:+v.agreedAt||0}:{}),...(v.curator===true?{curator:true}:{})}]}))});
+  on('posts',l=>{posts=l.map(x=>{const v=x.data(),A=z=>Array.isArray(z)?z:[];return v.type==='band'?{id:x.id,type:'band',band:str(v.band),from:+v.from||2004,to:v.to==null?null:+v.to,with:A(v.with).map(str),note:str(v.note),...(v.human===true?{human:true}:{}),at:+v.at||0,by:str(v.by)}:{id:x.id,type:'memory',about:v.about==='room'?'room':'band',name:str(v.name),year:+v.year||null,text:str(v.text),...(v.human===true?{human:true}:{}),at:+v.at||0,by:str(v.by)}}).filter(p=>p.type==='band'?key(p.band):p.text)});
+  on('disputes',l=>{disputes=l.map(x=>{const v=x.data();return{id:x.id,on:str(v.on),name:str(v.name),part:str(v.part),text:str(v.text),...(+v.from?{from:+v.from}:{}),...(+v.to?{to:+v.to}:{}),...(v.human===true?{human:true}:{}),by:str(v.by),at:+v.at||0}})});
+  on('merges',l=>{merges=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{from:str(v.from),to:str(v.to),by:str(v.by),at:+v.at||0}]}))});
+  on('follows',l=>{follows=l.map(x=>{const v=x.data();return{id:x.id,on:str(v.on),by:str(v.by),at:+v.at||0}})});
+  on('rulings',l=>{rulings=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{result:str(v.result),why:str(v.why),was:str(v.was),by:str(v.by),at:+v.at||0}]}))});
+  on('tags',l=>{madeTags=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{name:str(v.name),about:str(v.about),by:str(v.by),at:+v.at||0}]}).filter(x=>x[1].name))});
+  on('tagged',l=>{tagged=l.map(x=>{const v=x.data();return{id:x.id,tag:str(v.tag),on:str(v.on),by:str(v.by),at:+v.at||0}})});
+  on('flags',l=>{flags=l.map(x=>{const v=x.data();return{id:x.id,target:str(v.target),by:str(v.by),reason:str(v.reason),note:str(v.note),at:+v.at||0}})});
+  on('reviews',l=>{reviews=Object.fromEntries(l.map(x=>{const v=x.data();return[x.id,{result:v.result==='down'?'down':'kept',breach:v.breach==='out'?'out':v.breach===true,owner:str(v.owner),by:str(v.by),at:+v.at||0}]}))});
+  on('vouches',l=>{vouches=l.map(x=>{const v=x.data();return{id:x.id,target:str(v.target),by:str(v.by),at:+v.at||0}})})}
+$('dig').onclick=()=>{const l=order.filter(i=>life(D.bands[i])===1),c=l.slice(Math.floor(l.length/2));if(c.length){stop();pick({b:pickOf(c)})}};$('tagsb').onclick=()=>pick({k:'tags'});$('abt').onclick=()=>pick({k:'about'});$('sheet').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.classList.contains('pkin'))return;e.preventDefault();const p=e.target.closest('.pk'),q=e.target.value.trim(),l=lookup(q,p.dataset.rooms);if(!key(q))return;if(l[0]&&l[0].s===0)choose(p,l[0].n);else if(!l.length&&p.dataset.pk)choose(p,q);else suggest(p)});
+$('addb').onclick=()=>pick({k:'hub'});$('queue').onclick=()=>pick({k:'queue'});$('mine').onclick=openMe;
+$('sheet').addEventListener('input',e=>{if(e.target.classList.contains('pkin'))suggest(e.target.closest('.pk'));if(e.target.dataset.words)tally(e.target);if(e.target.id==='f-part')$('yrs').hidden=e.target.value!=='years';if(!sel||sel.k!=='edit')return;if(e.target.id==='f-topy'&&okYear(+val('topy')))$('f-top').value=(((accts[meId]||{}).top||{})[val('topy')]||[]).join('\n');drawPk();preview()});
+
+// Scrub: drag anywhere on the strip; a tap on a bar opens that venue
+{const s=$('strip');let x0=null,moved,hit;const at=e=>{const r=s.getBoundingClientRect();go(D.from+(e.clientX-r.left)/r.width*(D.to-D.from))};
+s.onpointerdown=e=>{x0=e.clientX;moved=false;hit=e.target.closest('b');s.setPointerCapture(e.pointerId);stop();if(!hit)at(e)};
+s.onpointermove=e=>{if(x0==null)return;if(Math.abs(e.clientX-x0)>5)moved=true;if(moved)at(e)};
+s.onpointerup=e=>{if(x0!=null&&!moved&&hit)pick({v:+hit.dataset.v},true);x0=null};s.onpointercancel=()=>{x0=null};
+s.onkeydown=e=>{const d={ArrowRight:.25,ArrowLeft:-.25,PageUp:2,PageDown:-2}[e.key];if(d){e.preventDefault();stop();go(t+d)}else if(e.key==='Home')go(D.from);else if(e.key==='End')go(D.to);else if(e.key===' '){e.preventDefault();toggle()}}}
+const icon=()=>{$('play').innerHTML=playing?'<svg viewBox="0 0 24 24"><path d="M4 3h6v18H4zM14 3h6v18h-6z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M5 2l17 10L5 22z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play through the years')};
+let last,tm=null;function stop(){playing=false;icon()}
+function toggle(){playing=!playing;icon();if(playing){if(t>D.to-.1)t=D.from;last=performance.now();requestAnimationFrame(tick)}}
+function tick(now){if(!playing)return;const dt=Math.min(.1,(now-last)/1000);last=now;t+=dt*.9;const p=performance.now();if(t>=D.to-.01){t=D.to-.01;stop()}paint();
+  if(tm){tm.n++;tm.w+=performance.now()-p;if(now-tm.s>5000){$('msg').textContent=`${D.bands.length.toLocaleString()} bands, ${links.length.toLocaleString()} links: ${Math.round(tm.n/(now-tm.s)*1000)} frames a second (${(tm.w/tm.n).toFixed(0)} ms each)`;tm=null}}
+  requestAnimationFrame(tick)}
+$('play').onclick=toggle;
+for(const k of['s','b'])$('k'+k).onclick=e=>{show[k]=!show[k];e.currentTarget.setAttribute('aria-pressed',show[k]);soon()};
+$('find').oninput=()=>{const q=$('find').value.trim().toLowerCase(),h=$('hits');if(!q){h.hidden=true;return}
+  const r=[...D.bands.map((b,i)=>({n:b.n,b:i,k:b.aka})),...D.venues.map((v,i)=>({n:v.n,v:i})),...artists().map(a=>({n:a,artist:a})),...Object.entries(allTags()).map(([i,x])=>({n:x.n,tag:i}))].filter(x=>(x.n+' '+(x.k||'')).toLowerCase().includes(q)).slice(0,6);
+  h.innerHTML=r.length?r.map(x=>`<button ${x.b!=null?'data-b="'+x.b+'"':x.artist?'data-artist="'+esc(x.artist)+'"':x.tag?'data-tag="'+esc(x.tag)+'"':'data-v="'+x.v+'"'}>${esc(x.n)}${x.tag?' <small>(tag)</small>':''}</button>`).join(''):'<button disabled>Nothing by that name</button>';h.hidden=false};
+$('hits').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$('hits').hidden=true;$('find').value='';$('find').blur();if(b.dataset.artist)return pick({artist:b.dataset.artist});if(b.dataset.tag)return pick({k:'tag',id:b.dataset.tag},true);pick(b.dataset.b!=null?{b:+b.dataset.b}:{v:+b.dataset.v},true)};
+// Stress test: the same scene copied 50 times over
+let small;function swell(){big=!big;pick(null);stop();
+  if(big){small=D;const n=Math.ceil(5000/D.bands.length),B=D.bands.length,o={...D,bands:[],shared:[],bills:[]};
+    for(let c=0;c<n;c++){const an=c*2.39996,ra=Math.sqrt(c)*330;D.bands.forEach(b=>o.bands.push({...b,m:1/(1+(c*37%n)*.12),x:b.x+Math.cos(an)*ra,y:b.y+Math.sin(an)*ra,t:b.t.map(i=>i+c*B)}));D.shared.forEach(m=>o.shared.push([m[0]+c*B,m[1]+c*B,m[2],m[3],m[4]]));D.bills.forEach(b=>o.bills.push([b[0]+c*B,b[1]+c*B,b[2],b[3],b[4]]))}D=o}
+  else D=small;
+  $('big').textContent=big?'Back to Vancouver':'Test with 5,000 bands';build();mount();paint();
+  if(big){$('msg').textContent='Playing for five seconds to measure speed…';t=2000;tm={s:performance.now(),n:0,w:0};toggle()}else $('msg').textContent=''}
+$('big').onclick=swell;
+async function start(k){
+  try{const [r]=await Promise.all([fetch('scene.json'),document.fonts.load('12px Vera').catch(()=>{}),document.fonts.load('bold 12px Vera').catch(()=>{})]);base=await r.json();merge();if(k.t)t=k.t;strip();build();mount();paint();icon();
+    $('msg').textContent='Drag the years, or tap a band';setTimeout(()=>{if(!big)$('msg').textContent=''},6000);if(k.draft)draft=k.draft;if(k.form)form=k.form;if(k.sel&&!k.sel.p)k.sel.tip?tip(k.sel.b):pick(k.sel);connect();
+  }catch(e){console.error(e);$('msg').textContent='The graph could not start. This page needs WebGL, which this browser has turned off.'}}
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>{keep();const f=sel&&FORM(sel)&&sel.k?{sel,v:Object.fromEntries([...document.querySelectorAll('#sheet input,#sheet textarea,#sheet select')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))}:null;return{t,sel:sel&&sel.k?null:sel,draft,form:f}});
+hot&&hot.ready?hot.ready(d=>start(d||{})):start(hot&&hot.data||{});
+}
+</script></body></html>
