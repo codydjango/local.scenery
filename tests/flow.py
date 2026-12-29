@@ -84,6 +84,16 @@ with sync_playwright() as p:
     check(not escaped and not [u for u in asked[n:] if "evil" in u], "profile CSS stays in its box and loads nothing")
 
     g.reload(); w(2500); check(find("raccoons") and g.evaluate("document.documentElement.scrollWidth") == 390, "everything is there after a reload, with no sideways scroll")
+    # Memories were taken off the site. Any that are already stored stay stored, and out of sight
+    g.evaluate("""()=>{const a=JSON.parse(sessionStorage.db),by=Object.keys(a.accounts)[0],o={type:'memory',city:'vancouver',year:2004,text:'An old story',human:true,at:1,by};
+        a.posts.c1={...o,about:'band',name:'The Doers'};a.posts.c2={...o,about:'room',name:'Sugar Refinery'};a.flags={...a.flags,f1:{target:'post-c1',by:'x',reason:'wrong',note:'',at:1}};sessionStorage.db=JSON.stringify(a)}""")
+    waiting = g.inner_text("#queue"); g.reload(); w(2500)
+    check(g.inner_text("#queue") == waiting, "a stored memory asks nobody for a vouch or a review")
+    for q in ("the doers", "sugar refinery"):
+        find(q); check("An old story" not in text() and "Add a memory" not in text(), "no memories on the page of " + q)
+        if g.locator("[data-hist]").count(): g.locator("[data-hist]").first.click(); w(); check("memory" not in text().lower().replace("from memory", ""), "or in its history")
+    close(); g.click("#addb"); w(); check("A room" in text() and "memory" not in text().lower(), "and no way to add one")
+    check(g.evaluate("!!JSON.parse(sessionStorage.db).posts.c1"), "but it is not deleted")
     # A copy with no server, such as the staging site: things are kept in the browser
     c2 = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True)
     c2.route("**/npm/graphology*/**", lambda r: r.fulfill(path=lib / "graphology/dist/graphology.umd.min.js"))
