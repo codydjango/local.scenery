@@ -35,7 +35,8 @@ Every push to `main` runs the tests, then updates https://codydjango.github.io/l
 A small Cloudflare Worker in `server/`, with one database that holds everything people add, pictures included. To put a new version up, run `npx wrangler deploy -c server/wrangler.jsonc`. Merging does not do that, so put the server up first when a change needs both.
 
 - **The trust rules are checked there**, whatever a browser claims. `server/rules.js` has them all. If you change a rule in the site, change it there too.
-- **An account is a secret key kept in one browser.** The server only stores a hash of it. Clear the browser's storage and the account is gone, because there are no passkeys yet.
+- **An account is a secret key kept in your browser.** The server only stores a hash of it. Your page can show the key as a picture to scan, a link or a code, to use the account on another device or get it back later. Lose every copy and the account is gone. Nobody can look it up for you.
+- **A key cannot be changed yet**, so anyone who gets hold of one can keep using that account. There are no passkeys either: they are tied to a web address, so they should wait for the site's final one.
 - **The first account becomes the curator.**
 - **What is covered or taken down** is only sent to its author and to curators.
 - **Everything else is public**, as JSON, at `/data`.
@@ -47,6 +48,7 @@ A small Cloudflare Worker in `server/`, with one database that holds everything 
 | `site/index.html` | The whole site: page, styles and code |
 | `site/local.js` | Keeps things in the browser when there is no server |
 | `site/server.js` | Talks to the shared server |
+| `site/keys.js`, `site/qr.js` | Turn an account's key into a code, a link or a picture, and back |
 | `server/` | The shared server and its rules |
 | `site/scene.json`, `site/scene-montreal.json` | The Vancouver and Montreal scenes, made by the build scripts |
 | `scripts/build-vancouver.mjs`, `scripts/build-montreal.mjs` | Bands, links, rooms and their sources. Edit these, then run the build |
@@ -61,6 +63,7 @@ Please don't add the names of band members to the data, tests or issues.
 
 - **Code:** [AGPL-3.0-or-later](LICENSE). If you run a changed version for other people, you have to share your changes.
 - **Scene data and what people add:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Facts came from Wikipedia and other public pages, each linked from its band, and from first-hand memory.
+- **`site/qr.js`:** [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 by Kazuhiko Arase, MIT, minified.
 - **Fonts:** see [site/fonts/LICENSES.txt](site/fonts/LICENSES.txt).
 - **Show posters** belong to the artists who made them.
 
