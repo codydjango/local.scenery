@@ -233,7 +233,7 @@ const sharedAt=()=>{const h=location.hostname,p=new URLSearchParams(location.sea
 let holds=()=>true;
 async function connect(){let c=window.claude;
   if((!c||!c.use)&&sharedAt()){const where=ok=>{$('where').textContent=ok?'Test site. What you add is shared with everyone.':'The server cannot be reached. Trying again soon.'};
-    try{c=(await import('./server.js')).default(sharedAt(),{me:()=>meId,status:where});holds=c.holds}catch(e){console.warn(e);where(false);store=false;if(city!==HOME)lost();return}}
+    try{c=(await import('./server.js')).default(sharedAt(),{me:()=>meId,status:where});holds=c.holds}catch(e){console.warn(e);where(false);store=false;if(!cityOk(city))lost();return}}
   // No server behind this copy: keep what people add in their own browser, and say so
   if(!c||!c.use){try{c=(await import('./local.js')).default;$('where').textContent='Test copy. What you add stays in this browser.'}catch(e){console.warn(e);store=false;if(city!==HOME)lost();return}}
   const [d,a]=await Promise.all([c.use('db').catch(()=>null),c.use('assets').catch(()=>null)]);store=d||false;files=a;

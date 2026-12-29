@@ -2,10 +2,11 @@
 export class Refused extends Error {}
 const refuse = m => { throw new Refused(m) };
 
-const HOME = 'vancouver', CODE = 5, TAGMAX = 8, RENAMES = [1, 2, 99];
+const CITIES = ['vancouver', 'montreal']; // the cities that ship with the site, always open and never added
+const CODE = 5, TAGMAX = 8, RENAMES = [1, 2, 99];
 const REASONS = ['me', 'private', 'cruel', 'wrong', 'fake', 'spam', 'dupe'], URGENT = ['me', 'private', 'cruel'];
 const BUILTIN = ['human', 'all ages', 'house show', 'first show', 'last show', 'one show wonder', 'cassette only', 'bring earplugs', 'matching outfits',
-  'Punk and hardcore', 'Indie rock and pop', 'Dance-punk and noise', 'Psych and roots', 'Metal'];
+  'Punk and hardcore', 'Indie rock and pop', 'Dance-punk and noise', 'Psych and roots', 'Metal', 'Post-rock and chamber'];
 
 // These three match site/index.html
 export const key = n => String(n).toLowerCase().replace(/^the /, '').replace(/[^\p{L}\p{N}]/gu, '');
@@ -53,7 +54,7 @@ export function derive(all) {
 export function check(c, col, id, d, old) {
   const { all, facts: f, me, now } = c, rule = Object.hasOwn(RULES, col) ? RULES[col] : refuse('That cannot be saved here.');
   if (col !== 'accounts' || old) { if (!all('accounts').has(me)) refuse('This account is not known here.'); if (f.out(me)) refuse('This account is out.') }
-  return rule({ ...c, id, d, old, level: f.level(me), cityOpen: city => city === HOME || (all('cities').has(city) && (f.state('city-' + city) === 'ok' || (f.state('city-' + city) === 'covered' && all('cities').get(city).by === me))) || refuse('That city is not on the map.'),
+  return rule({ ...c, id, d, old, level: f.level(me), cityOpen: city => CITIES.includes(city) || (all('cities').has(city) && (f.state('city-' + city) === 'ok' || (f.state('city-' + city) === 'covered' && all('cities').get(city).by === me))) || refuse('That city is not on the map.'),
     sign: () => f.signed(me) || refuse('Please sign the community code first.'), curator: () => f.level(me) > 1 || refuse('Only a trusted curator can do that.'),
     once: () => old && refuse('That is already saved.'), named: want => id === want || refuse('That cannot be saved here.'),
     exists: x => { const [k, i] = split(x); return HOLDS[k] ? all(HOLDS[k]).has(i) : /^(base|mem|band|room)-[a-z0-9-]{1,130}$/.test(x) } });
@@ -83,7 +84,7 @@ const RULES = {
     const css = typeof d.css === 'string' ? d.css.slice(0, 4000) : '';
     if (css !== a.css) { if (level < 1) refuse('People have to vouch for you before you can style your page.'); a.css = css }
     if (Number.isFinite(d.seen)) a.seen = Math.min(now, d.seen);
-    if (d.seenIn && typeof d.seenIn === 'object') a.seenIn = Object.fromEntries(Object.entries(d.seenIn).filter(([k, v]) => all('cities').has(k) && Number.isFinite(v)).map(([k, v]) => [k, Math.min(now, v)]));
+    if (d.seenIn && typeof d.seenIn === 'object') a.seenIn = Object.fromEntries(Object.entries(d.seenIn).filter(([k, v]) => (CITIES.includes(k) || all('cities').has(k)) && Number.isFinite(v)).map(([k, v]) => [k, Math.min(now, v)]));
     if (d.agreed === CODE && a.agreed !== CODE) { a.agreed = CODE; a.agreedAt = now }
     if (!old && !all('accounts').size) a.curator = true; // the first account looks after the place
     return a;
@@ -128,7 +129,8 @@ const RULES = {
   cities({ all, facts, me, now, id, d, sign, once }) {
     sign(); const name = text(d.name, 40, 'That name').replace(/\s+/g, ' ');
     if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’\-]{1,39}$/u.test(name)) refuse('What is the city called? Use letters, spaces and dashes.');
-    if (id === HOME || id !== cityId(name)) refuse('That city cannot be added.');
+    if (CITIES.includes(id)) refuse(name + ' is already here.');
+    if (id !== cityId(name)) refuse('That city cannot be added.');
     once();
     const used = new Set([...all('posts').values(), ...all('posters').values()].map(p => p.city));
     if ([...all('cities')].filter(([i, x]) => x.by === me && !used.has(i) && facts.state('city-' + i) === 'ok').length >= 5) refuse('You have five cities waiting for a first band. Fill one of those in first.');
