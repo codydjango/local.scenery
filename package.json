@@ -8,12 +8,14 @@
   "scripts": {
     "build": "node scripts/build-vancouver.mjs",
     "start": "python3 -m http.server 8000 --directory site",
-    "test": "python3 tests/flow.py"
+    "server": "wrangler dev -c server/wrangler.jsonc",
+    "test": "python3 tests/flow.py && python3 tests/shared.py"
   },
   "devDependencies": {
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-layout-noverlap": "^0.4.2",
-    "sigma": "^3.0.2"
+    "sigma": "^3.0.2",
+    "wrangler": "^4.177.0"
   }
 }
