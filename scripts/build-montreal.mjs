@@ -29,7 +29,7 @@ ada:['Adam and the Amethysts',2004,2012,3,W+'Adam_and_the_Amethysts'],
 pat:['Pat Jordache',2010,2012,1,'https://cstrecords.com/pages/pat-jordache',1],
 dis:['Dishwasher',2006,2008,null,X+'socalled_kali_dishwasher_miracle_fortress_magnus-friendship',1],
 moz:["Mozart's Sister",2011,NOW,1,W+'Mozart%27s_Sister_(musician)',1],
-sha:['Shapes and Sizes',2007,2010.95,1,W+'Shapes_and_Sizes',1,'Victoria'],
+sha:['Shapes and Sizes',2008,2010.95,1,W+'Shapes_and_Sizes',1,'Victoria'],
 mag:['Magic Weapon',2005,2009.95,1,W+'Magic_Weapon'],
 sun:['Sunset Rubdown',2005,2009.9,1,W+'Sunset_Rubdown'],
 wol:['Wolf Parade',2003,NOW,1,W+'Wolf_Parade'],
@@ -67,7 +67,7 @@ const id=Object.fromEntries(Object.keys(B).map((k,i)=>[k,i]));
 // Bands that shared members: band, band, how many people, the year the link starts (when the later band began, if left out),
 // 2 if it is only the same name in two sources, not confirmed, and 3 for first-hand memory. No people are named here, on purpose.
 const shared=[
-['tel','dor',1],['dor','mix',1],['mix','par',1,2006,3],
+['tel','dor',1],['dor','mix',1],['mix','par',1,2006,3],['say','mix',1,2006,3],
 ['duk','mfm',3],['mfm','ctz',2],['duk','ctz',2],
 ['uni','isl',2],['uni','cor',2],['uni','clu',1],['uni','hid',2],['isl','cor',2],['isl','hid',1],['cor','hid',1],['clu','hid',1],
 ['isl','sis',1],['isl','pat',1],['sis','pat',1],['sis','tun',1],
